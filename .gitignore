@@ -28,6 +28,7 @@ blob-report/
 
 # Local uploads and data
 uploads/
+var/
 *.log
 
 # OS / editors
