@@ -36,12 +36,16 @@ export function maskEmail(value: string): string {
   return `${maskWord(trimmed.slice(0, at))}@${domain}`
 }
 
-/** `06 39 98 12 34` → `06 •• •• •• 34`: keeps the first two and last two digits. */
+/**
+ * `06 39 98 12 34` → `06 •• •• •• 34`: keeps the first two and last two digits, unless that
+ * would show every digit (4 or fewer), in which case all of them are hidden.
+ */
 export function maskPhone(value: string): string {
   const digitCount = value.replaceAll(/\D/g, '').length
+  const keepEnds = digitCount > 4
   let position = 0
   return value.replaceAll(/\d/g, (digit) => {
-    const kept = position < 2 || position >= digitCount - 2
+    const kept = keepEnds && (position < 2 || position >= digitCount - 2)
     position += 1
     return kept ? digit : BULLET
   })
