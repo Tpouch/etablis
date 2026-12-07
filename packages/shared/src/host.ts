@@ -1,8 +1,12 @@
+import { parseDemoSlug, slugSchema } from './slug'
+
 export type ShowcaseHost =
   { kind: 'root' } | { kind: 'showcase'; slug: string } | { kind: 'invalid' }
 
-/** One DNS label: lowercase letters, digits and inner hyphens, 1 to 63 characters. */
-const SLUG_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+/** A business's slug, or the slug of its copy in a demo instance. Reserved subdomains are neither. */
+function isShowcaseSlug(label: string): boolean {
+  return slugSchema.safeParse(label).success || parseDemoSlug(label) !== null
+}
 
 /** Lowercases a host and strips its port and trailing dot. */
 function normalizeHost(host: string): string {
@@ -11,7 +15,8 @@ function normalizeHost(host: string): string {
 
 /**
  * Tells whether a `Host` header targets the product (root), a showcase site, or nothing we serve.
- * A showcase host is exactly one slug label in front of the root domain.
+ * A showcase host is exactly one slug label in front of the root domain. `www` is the root; the
+ * other reserved subdomains (`api`, `app`...) are invalid.
  */
 export function parseShowcaseHost(host: string, rootDomain: string): ShowcaseHost {
   const hostname = normalizeHost(host)
@@ -31,5 +36,5 @@ export function parseShowcaseHost(host: string, rootDomain: string): ShowcaseHos
   }
 
   const slug = hostname.slice(0, -suffix.length)
-  return SLUG_LABEL.test(slug) ? { kind: 'showcase', slug } : { kind: 'invalid' }
+  return isShowcaseSlug(slug) ? { kind: 'showcase', slug } : { kind: 'invalid' }
 }
