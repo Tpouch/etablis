@@ -38,3 +38,4 @@ Fix what is justified, and list in the PR any remarks deliberately not applied, 
 ## License
 
 The project is under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`). Only add dependencies whose licenses are compatible with it (MIT, Apache-2.0, BSD, ISC and similar permissive licenses are fine; ask before adding anything copyleft such as GPL or AGPL).
+Approved exceptions are listed in `docs/adr/0003-approved-licence-exceptions.md`; any other copyleft dependency still needs approval.
