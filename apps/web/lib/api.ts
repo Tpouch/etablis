@@ -92,7 +92,9 @@ async function readBody(response: Response): Promise<unknown> {
 async function request<T>(path: string, schema: ZodType<T>, init: RequestInit): Promise<T | null> {
   const response = await fetch(apiUrl(path), init)
   if (response.status === 404) {
-    await response.body?.cancel()
+    // Not awaited: with Next.js fetch caching the body is one branch of a tee, and cancelling a
+    // branch only settles once the cache has read the other one, which may never happen.
+    response.body?.cancel().catch(() => undefined)
     return null
   }
   const body = await readBody(response)
