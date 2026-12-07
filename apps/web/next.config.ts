@@ -18,6 +18,8 @@ export default function nextConfig(phase: string): NextConfig {
   // setting API_INTERNAL_URL only when the server starts changes nothing.
   const apiUrl = apiInternalUrl(phase === PHASE_PRODUCTION_BUILD)
   return {
+    // The container image runs `server.js` from `.next/standalone`, with only the traced files.
+    output: 'standalone',
     turbopack: {
       rules: {
         '*.css': {

@@ -52,6 +52,12 @@ describe('next config', () => {
     )
   })
 
+  it('builds a standalone server for the container image', () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    expect(nextConfig(PHASE_PRODUCTION_BUILD).output).toBe('standalone')
+  })
+
   it('falls back to the local API in development', async () => {
     vi.stubEnv('API_INTERNAL_URL', undefined)
 
