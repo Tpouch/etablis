@@ -21,10 +21,15 @@ describe('loadEnv', () => {
     expect(env.MAILPIT_API_URL).toBe('http://localhost:8025')
     expect(env.WEB_INTERNAL_URL).toBe('http://localhost:3000')
     expect(env.DEMO_SWEEP_ENABLED).toBe(true)
+    expect(env.TRUST_PROXY).toBe('loopback')
   })
 
   it('parses numbers and booleans from strings', () => {
-    const env = loadEnv({ ...required, PORT: '4100', DEMO_SWEEP_ENABLED: 'false' })
+    const env = loadEnv({
+      ...required,
+      PORT: '4100',
+      DEMO_SWEEP_ENABLED: 'false',
+    })
 
     expect(env.PORT).toBe(4100)
     expect(env.DEMO_SWEEP_ENABLED).toBe(false)

@@ -16,6 +16,10 @@ const envSchema = z.object({
   WEB_INTERNAL_URL: z.url().default('http://localhost:3000'),
   REVALIDATE_SECRET: secret,
   DEMO_SWEEP_ENABLED: z.stringbool().default(true),
+  // Addresses of the proxies in front of the API (Fastify `trustProxy`), so rate
+  // limits see the visitor's address: comma-separated IPs, CIDRs or proxy-addr
+  // names. Dev: the Next server on loopback. Prod: add the Docker network.
+  TRUST_PROXY: z.string().min(1).default('loopback'),
 })
 
 export type Env = z.infer<typeof envSchema>
