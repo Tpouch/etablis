@@ -1,0 +1,42 @@
+# Private project docs (kept local)
+docs/
+INSTRUCTION.md
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Local uploads and data
+uploads/
+*.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Tooling
+.turbo/
+.vercel/
+.claude/settings.local.json
+graphify-out/
