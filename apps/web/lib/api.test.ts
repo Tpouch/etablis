@@ -1,0 +1,161 @@
+// @vitest-environment node
+// The client runs on the server here: in a browser it keeps paths relative.
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { z, ZodError } from 'zod'
+
+import { ApiError, apiGet, apiSend } from './api'
+
+const siteSchema = z.object({ slug: z.string() })
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+let fetchMock: Mock<typeof fetch>
+
+beforeEach(() => {
+  fetchMock = vi.fn<typeof fetch>()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+function lastCall(): [string, RequestInit] {
+  const call = fetchMock.mock.lastCall
+  if (call === undefined) throw new Error('fetch was not called')
+  const [input, init] = call
+  return [input instanceof Request ? input.url : input.toString(), init ?? {}]
+}
+
+describe('apiGet', () => {
+  it('parses a 2xx body with the schema', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 'menuiserie-lambert' }))
+
+    await expect(apiGet('/api/public/sites/menuiserie-lambert', siteSchema)).resolves.toEqual({
+      slug: 'menuiserie-lambert',
+    })
+  })
+
+  it('returns null on 404', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(404, { message: 'Introuvable' }))
+
+    await expect(apiGet('/api/public/sites/inconnu', siteSchema)).resolves.toBeNull()
+  })
+
+  it('throws an ApiError with the status and body on a 500', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(500, { message: 'Erreur' }))
+
+    const error = await apiGet('/api/public/sites/a', siteSchema).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 500, body: { message: 'Erreur' } })
+  })
+
+  it('throws when the body fails the schema', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 42 }))
+
+    await expect(apiGet('/api/public/sites/a', siteSchema)).rejects.toBeInstanceOf(ZodError)
+  })
+
+  it('calls the internal API URL and passes the cache options through', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 'a' }))
+
+    await apiGet('/api/public/sites/a', siteSchema, {
+      next: { tags: ['site:a'], revalidate: 3600 },
+    })
+
+    const [url, init] = lastCall()
+    expect(url).toBe('http://api:4000/api/public/sites/a')
+    expect(init.method).toBe('GET')
+    expect(init).toMatchObject({ next: { tags: ['site:a'], revalidate: 3600 } })
+    expect(new Headers(init.headers).get('accept')).toBe('application/json')
+  })
+
+  it('ignores a trailing slash on the internal API URL, as next.config.ts does', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000/')
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 'a' }))
+
+    await apiGet('/api/public/sites/a', siteSchema)
+
+    expect(lastCall()[0]).toBe('http://api:4000/api/public/sites/a')
+  })
+
+  it('defaults to the local API', async () => {
+    vi.stubEnv('API_INTERNAL_URL', undefined)
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 'a' }))
+
+    await apiGet('/api/public/sites/a', siteSchema)
+
+    expect(lastCall()[0]).toBe('http://localhost:4000/api/public/sites/a')
+  })
+
+  it('keeps the path relative in a browser, where the web origin proxies /api', async () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('location', { origin: 'https://menuiserie-lambert.etabli.devgoblin.fr' })
+    fetchMock.mockResolvedValue(jsonResponse(200, { slug: 'a' }))
+
+    await apiGet('/api/public/sites/a?preview=1', siteSchema)
+
+    expect(lastCall()[0]).toBe('/api/public/sites/a?preview=1')
+  })
+
+  it.each([
+    '@evil.com/x',
+    '../../x',
+    '//evil.com/api/x',
+    'https://evil.com/api/x',
+    '/api/../../x',
+    '/api/%2e%2e/admin',
+    '/health',
+  ])('refuses %j, which would leave the API', async (path) => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    await expect(apiGet(path, siteSchema)).rejects.toThrow(/\/api\//)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('apiSend', () => {
+  it('sends a JSON body with the method and parses the answer', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { slug: 'b' }))
+
+    await expect(
+      apiSend('POST', '/api/workspace/notes', { body: 'Rappeler lundi' }, siteSchema, {
+        headers: { cookie: 'session=1' },
+      }),
+    ).resolves.toEqual({ slug: 'b' })
+
+    const [, init] = lastCall()
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(JSON.stringify({ body: 'Rappeler lundi' }))
+    const headers = new Headers(init.headers)
+    expect(headers.get('content-type')).toBe('application/json')
+    expect(headers.get('cookie')).toBe('session=1')
+  })
+
+  it('accepts an empty 204 answer when the schema allows it', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+
+    await expect(
+      apiSend('DELETE', '/api/workspace/projects/1', undefined, z.undefined()),
+    ).resolves.toBeUndefined()
+    expect(lastCall()[1].body).toBeUndefined()
+  })
+
+  it('returns null on 404 and throws an ApiError on other failures', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(404, {}))
+    await expect(apiSend('PATCH', '/api/x', {}, siteSchema)).resolves.toBeNull()
+
+    fetchMock.mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }))
+    await expect(apiSend('PATCH', '/api/x', {}, siteSchema)).rejects.toMatchObject({
+      status: 502,
+      body: 'Bad gateway',
+    })
+  })
+})
