@@ -31,6 +31,11 @@ export const phoneSchema = z
   .trim()
   .regex(PHONE_PATTERN, { error: 'Numéro de téléphone invalide, par exemple 06 12 34 56 78.' })
 
+const INVALID_EMAIL = 'Adresse email invalide, par exemple nom@exemple.fr.'
+
+/** Trimmed first: a pasted address often carries a trailing space. */
 export const emailSchema = z
-  .email({ error: 'Adresse email invalide, par exemple nom@exemple.fr.' })
+  .string({ error: INVALID_EMAIL })
+  .trim()
   .max(254, { error: 'Adresse email trop longue.' })
+  .pipe(z.email({ error: INVALID_EMAIL }))

@@ -70,6 +70,17 @@ describe('emailSchema', () => {
     expect(emailSchema.parse('claire.martin@mail.example')).toBe('claire.martin@mail.example')
   })
 
+  it('trims the value before validating it', () => {
+    expect(emailSchema.parse('claire@mail.fr ')).toBe('claire@mail.fr')
+    expect(emailSchema.parse(' claire@mail.fr')).toBe('claire@mail.fr')
+  })
+
+  it('rejects a missing value with the same French message', () => {
+    expect(firstMessage(emailSchema.safeParse(undefined))).toBe(
+      'Adresse email invalide, par exemple nom@exemple.fr.',
+    )
+  })
+
   it.each(['claire', 'claire@', '@mail.example', ''])(
     'rejects %j with a French message',
     (email) => {
