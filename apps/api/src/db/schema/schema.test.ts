@@ -288,6 +288,78 @@ describe('database schema', () => {
     await expect(insert(ids)).rejects.toThrow()
   })
 
+  describe.each([
+    [
+      'project_photo.storage_key',
+      'project_photo_storage_key_check',
+      (key: string) =>
+        db
+          .update(projectPhoto)
+          .set({ storageKey: key })
+          .where(eq(projectPhoto.organizationId, 'lambert'))
+          .returning(),
+    ],
+    [
+      'quote_request_photo.storage_key',
+      'quote_request_photo_storage_key_check',
+      (key: string) =>
+        db
+          .update(quoteRequestPhoto)
+          .set({ storageKey: key })
+          .where(eq(quoteRequestPhoto.organizationId, 'lambert'))
+          .returning(),
+    ],
+    [
+      'service.photo_key',
+      'service_photo_key_check',
+      (key: string) =>
+        db
+          .update(service)
+          .set({ photoKey: key })
+          .where(eq(service.organizationId, 'lambert'))
+          .returning(),
+    ],
+    [
+      'site_settings.logo_key',
+      'site_settings_logo_key_check',
+      (key: string) =>
+        db
+          .update(siteSettings)
+          .set({ logoKey: key })
+          .where(eq(siteSettings.organizationId, 'lambert'))
+          .returning(),
+    ],
+    [
+      'site_settings.hero_photo_key',
+      'site_settings_hero_photo_key_check',
+      (key: string) =>
+        db
+          .update(siteSettings)
+          .set({ heroPhotoKey: key })
+          .where(eq(siteSettings.organizationId, 'lambert'))
+          .returning(),
+    ],
+  ])('%s', (_column, constraint, setKey) => {
+    beforeEach(async () => {
+      await createOrganization('lambert')
+      await createOrganization('morel')
+      await fillOrganization('lambert', null)
+    })
+
+    it('accepts a key under its own organization', async () => {
+      expect(await setKey('orgs/lambert/public/photo.webp')).toHaveLength(1)
+    })
+
+    it.each([
+      'orgs/morel/public/photo.webp',
+      'orgs/lambertx/public/photo.webp',
+      'orgs/lambert',
+      'lambert/public/photo.webp',
+    ])('refuses the key %s', async (key) => {
+      await expect(setKey(key)).rejects.toMatchObject({ cause: { constraint } })
+    })
+  })
+
   it('detaches quote requests from a deleted service and keeps them in their organization', async () => {
     await createOrganization('lambert')
     const { serviceId } = await fillOrganization('lambert', null)

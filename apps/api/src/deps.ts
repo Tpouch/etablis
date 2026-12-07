@@ -1,3 +1,4 @@
+import type { DemoMail, DemoMailSummary } from '@etabli/shared/demo'
 import type { Auth } from './auth/auth'
 import type { Db } from './db/client'
 import type { Env } from './env'
@@ -25,19 +26,14 @@ export interface Mailer {
   send(message: MailMessage): Promise<void>
 }
 
-export interface MailSummary {
-  id: string
-  subject: string
-  to: string
-  receivedAt: string
-  snippet: string
-}
+/** A captured mail as listed: the shared demo mail contract, so the demo routes return it as is. */
+export type MailSummary = DemoMailSummary
 
 /** Read access to the captured demo mails, always restricted to one tag. */
 export interface MailArchive {
   list(tag: string): Promise<MailSummary[]>
-  /** `null` when the message does not exist or lacks the tag. */
-  get(tag: string, id: string): Promise<(MailSummary & { html: string; text: string }) | null>
+  /** The summary plus `html` and `text`; `null` when the message does not exist or lacks the tag. */
+  get(tag: string, id: string): Promise<DemoMail | null>
   deleteByTag(tag: string): Promise<void>
 }
 

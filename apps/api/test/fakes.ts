@@ -1,3 +1,4 @@
+import type { DemoMail } from '@etabli/shared/demo'
 import { assertStorageKey, assertStoragePrefix } from '../src/adapters/local-disk-storage'
 import type {
   MailArchive,
@@ -68,9 +69,7 @@ export class RecordingMailer implements Mailer {
   }
 }
 
-export interface ArchivedMail extends MailSummary {
-  html: string
-  text: string
+export interface ArchivedMail extends DemoMail {
   tags: string[]
 }
 
@@ -85,7 +84,7 @@ export class FakeMailArchive implements MailArchive {
     )
   }
 
-  get(tag: string, id: string): Promise<(MailSummary & { html: string; text: string }) | null> {
+  get(tag: string, id: string): Promise<DemoMail | null> {
     const mail = this.messages.find((candidate) => candidate.id === id)
     if (!mail?.tags.includes(tag)) return Promise.resolve(null)
     return Promise.resolve({ ...summaryOf(mail), html: mail.html, text: mail.text })
@@ -107,6 +106,6 @@ export class RecordingRevalidator implements Revalidator {
   }
 }
 
-function summaryOf({ id, subject, to, receivedAt, snippet }: ArchivedMail): MailSummary {
-  return { id, subject, to, receivedAt, snippet }
+function summaryOf({ id, from, to, subject, snippet, createdAt }: ArchivedMail): MailSummary {
+  return { id, from, to, subject, snippet, createdAt }
 }

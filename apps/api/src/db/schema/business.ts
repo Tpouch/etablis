@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -43,26 +44,42 @@ const organizationId = () =>
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 
-export const siteSettings = pgTable('site_settings', {
-  organizationId: organizationId().primaryKey(),
-  tagline: text('tagline').notNull(),
-  description: text('description').notNull(),
-  phone: text('phone').notNull(),
-  email: text('email').notNull(),
-  address: text('address').notNull(),
-  accent: accent('accent').notNull().default('cordeau'),
-  logoKey: text('logo_key'),
-  heroPhotoKey: text('hero_photo_key'),
-  serviceArea: jsonb('service_area')
-    .$type<ServiceArea>()
-    .notNull()
-    .default(sql`'{"communes":[]}'::jsonb`),
-  createdAt: createdAt(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-})
+/**
+ * A storage key lives under its own organization's prefix, `orgs/<organization_id>/`, so a row can
+ * never point at another business's file. A copied row must get its key rewritten.
+ * `starts_with`, not `LIKE`: an `_` or `%` in an id would be a wildcard. Only the prefix is checked
+ * here: the rest of the key (`public|private`, no `..`) is enforced by the storage adapters.
+ */
+const keyInOrganization = (name: string, key: PgColumn, organizationId: PgColumn) =>
+  check(name, sql`${key} IS NULL OR starts_with(${key}, 'orgs/' || ${organizationId} || '/')`)
+
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    organizationId: organizationId().primaryKey(),
+    tagline: text('tagline').notNull(),
+    description: text('description').notNull(),
+    phone: text('phone').notNull(),
+    email: text('email').notNull(),
+    address: text('address').notNull(),
+    accent: accent('accent').notNull().default('cordeau'),
+    logoKey: text('logo_key'),
+    heroPhotoKey: text('hero_photo_key'),
+    serviceArea: jsonb('service_area')
+      .$type<ServiceArea>()
+      .notNull()
+      .default(sql`'{"communes":[]}'::jsonb`),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    keyInOrganization('site_settings_logo_key_check', t.logoKey, t.organizationId),
+    keyInOrganization('site_settings_hero_photo_key_check', t.heroPhotoKey, t.organizationId),
+  ],
+)
 
 export const service = pgTable(
   'service',
@@ -83,6 +100,7 @@ export const service = pgTable(
   (t) => [
     index('service_organization_created_idx').on(t.organizationId, t.createdAt.desc()),
     unique('service_organization_id_key').on(t.organizationId, t.id),
+    keyInOrganization('service_photo_key_check', t.photoKey, t.organizationId),
   ],
 )
 
@@ -125,6 +143,7 @@ export const projectPhoto = pgTable(
       columns: [t.organizationId, t.projectId],
       foreignColumns: [project.organizationId, project.id],
     }).onDelete('cascade'),
+    keyInOrganization('project_photo_storage_key_check', t.storageKey, t.organizationId),
   ],
 )
 
@@ -183,6 +202,7 @@ export const quoteRequestPhoto = pgTable(
     index('quote_request_photo_organization_created_idx').on(t.organizationId, t.createdAt.desc()),
     index('quote_request_photo_request_idx').on(t.quoteRequestId),
     quoteRequestKey('quote_request_photo_quote_request_fk', t),
+    keyInOrganization('quote_request_photo_storage_key_check', t.storageKey, t.organizationId),
   ],
 )
 

@@ -113,6 +113,11 @@ describe('requestDetailSchema', () => {
   it('parses a request with its photos, notes and history', () => {
     expect(requestDetailSchema.parse(detail)).toEqual(detail)
   })
+
+  it('keeps a note whose author was deleted', () => {
+    const notes = [{ ...detail.notes[0], authorName: null }]
+    expect(requestDetailSchema.parse({ ...detail, notes }).notes).toEqual(notes)
+  })
 })
 
 describe('statusChangeSchema', () => {

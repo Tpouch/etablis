@@ -9,6 +9,7 @@ import {
   serviceAreaSchema,
   servicesUpdateSchema,
   siteEditSchema,
+  siteHeroPhotoSchema,
   siteLogoSchema,
   siteSettingsUpdateSchema,
   siteViewSchema,
@@ -196,11 +197,35 @@ describe('servicesUpdateSchema', () => {
 describe('siteEditSchema', () => {
   it('returns the editable settings and every service', () => {
     const edit = {
-      settings: { ...settings, logoUrl: null },
+      settings: { ...settings, logoUrl: null, heroPhotoUrl: '/api/files/public/hero.webp' },
       services: [{ ...service('Cuisines'), id: 'svc-1', visible: false, photoUrl: null }],
     }
     expect(siteEditSchema.parse(edit)).toEqual(edit)
     expect(siteEditSchema.parse(edit).settings.profile).toEqual(profile)
+  })
+
+  it('requires the hero photo URL, null when there is none', () => {
+    const edit = { settings: { ...settings, logoUrl: null }, services: [] }
+    expect(siteEditSchema.safeParse(edit).success).toBe(false)
+    const withoutPhoto = { ...edit, settings: { ...edit.settings, heroPhotoUrl: null } }
+    expect(siteEditSchema.parse(withoutPhoto).settings.heroPhotoUrl).toBeNull()
+  })
+
+  it('keeps the file URLs out of the settings update', () => {
+    const update = siteSettingsUpdateSchema.parse({
+      ...settings,
+      logoUrl: '/evil.webp',
+      heroPhotoUrl: '/evil.webp',
+    })
+    expect(update).not.toHaveProperty('heroPhotoUrl')
+  })
+})
+
+describe('siteHeroPhotoSchema', () => {
+  it('carries the hero photo URL', () => {
+    const hero = { heroPhotoUrl: '/api/files/public/hero.webp' }
+    expect(siteHeroPhotoSchema.parse(hero)).toEqual(hero)
+    expect(siteHeroPhotoSchema.safeParse({ heroPhotoUrl: null }).success).toBe(false)
   })
 })
 

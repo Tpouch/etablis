@@ -62,6 +62,11 @@ describe('loadEnv', () => {
       ...required,
       NODE_ENV: 'production',
       PUBLIC_ORIGIN: 'https://etabli.example',
+      ROOT_DOMAIN: 'etabli.example',
+      WEB_INTERNAL_URL: 'http://web:3000',
+      MAILPIT_API_URL: 'http://mailpit:8025',
+      SMTP_URL: 'smtp://mailpit:1025',
+      STORAGE_DIR: '/var/lib/etabli/storage',
       TRUST_PROXY: 'loopback, 172.16.0.0/12',
     }
 
@@ -69,7 +74,15 @@ describe('loadEnv', () => {
       expect(loadEnv(production).PUBLIC_ORIGIN).toBe('https://etabli.example')
     })
 
-    it.each(['PUBLIC_ORIGIN', 'TRUST_PROXY'])('requires %s', (key) => {
+    it.each([
+      'PUBLIC_ORIGIN',
+      'ROOT_DOMAIN',
+      'WEB_INTERNAL_URL',
+      'MAILPIT_API_URL',
+      'SMTP_URL',
+      'STORAGE_DIR',
+      'TRUST_PROXY',
+    ])('requires %s', (key) => {
       expect(() => loadEnv({ ...production, [key]: undefined })).toThrow(key)
     })
 
@@ -77,6 +90,39 @@ describe('loadEnv', () => {
       expect(() => loadEnv({ ...production, PUBLIC_ORIGIN: 'http://etabli.example' })).toThrow(
         /PUBLIC_ORIGIN/,
       )
+    })
+
+    it('requires an absolute STORAGE_DIR, which a volume can hold', () => {
+      expect(() => loadEnv({ ...production, STORAGE_DIR: './var/storage' })).toThrow(/STORAGE_DIR/)
+    })
+
+    it.each(['mailpit:1025', 'http://mailpit:1025'])('rejects the SMTP_URL %s', (url) => {
+      expect(() => loadEnv({ ...production, SMTP_URL: url })).toThrow(/SMTP_URL/)
+    })
+
+    it('accepts an smtps SMTP_URL', () => {
+      expect(loadEnv({ ...production, SMTP_URL: 'smtps://mail.example:465' }).SMTP_URL).toBe(
+        'smtps://mail.example:465',
+      )
+    })
+
+    it('requires PUBLIC_ORIGIN to be served on ROOT_DOMAIN', () => {
+      expect(() => loadEnv({ ...production, ROOT_DOMAIN: 'other.example' })).toThrow(
+        /PUBLIC_ORIGIN/,
+      )
+      expect(() => loadEnv({ ...production, PUBLIC_ORIGIN: 'https://www.etabli.example' })).toThrow(
+        /PUBLIC_ORIGIN/,
+      )
+    })
+
+    it('compares the hosts without case nor port', () => {
+      const settings = {
+        ...production,
+        PUBLIC_ORIGIN: 'https://Etabli.example:8443',
+        ROOT_DOMAIN: 'ETABLI.example',
+      }
+
+      expect(() => loadEnv(settings)).not.toThrow()
     })
 
     it.each(['BETTER_AUTH_SECRET', 'REVALIDATE_SECRET'])('rejects a placeholder %s', (key) => {

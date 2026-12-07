@@ -24,6 +24,9 @@ jobs:
     # job, so its password is a fixed, public value.
     env:
       POSTGRES_PASSWORD: ci_only_not_secret
+      # `next build` (and `next typegen`, run by typecheck) freezes the /api rewrite
+      # target into the build, and fails without one. Nothing is deployed from CI.
+      API_INTERNAL_URL: http://localhost:4000
     services:
       postgres:
         image: postgres:17
