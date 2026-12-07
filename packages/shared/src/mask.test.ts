@@ -17,7 +17,8 @@ describe('maskName', () => {
 describe('maskEmail', () => {
   it.each([
     ['claire.martin@mail.example', 'c•••••@m•••.example'],
-    ['x@sub.domain.example', 'x•••••@s•••.domain.example'],
+    ['x@sub.domain.example', 'x•••••@s•••.example'],
+    ['jean.dupont@etu.univ-lyon1.fr', 'j•••••@e•••.fr'],
     ['julien@localhost', 'j•••••@l•••'],
     ['not-an-email', 'n•••••'],
     ['', ''],

@@ -20,15 +20,19 @@ export function maskName(value: string): string {
   return value.split(/\s+/).filter(Boolean).map(maskWord).join(' ')
 }
 
-/** `claire.martin@mail.example` → `c•••••@m•••.example` */
+/**
+ * `claire.martin@mail.example` → `c•••••@m•••.example`. Only the first letter of the domain and
+ * its TLD stay: subdomains can name a school or an employer (`etu.univ-lyon1.fr` → `e•••.fr`).
+ */
 export function maskEmail(value: string): string {
   const trimmed = value.trim()
   const at = trimmed.lastIndexOf('@')
   if (at === -1) {
     return maskWord(trimmed)
   }
-  const [host = '', ...rest] = trimmed.slice(at + 1).split('.')
-  const domain = [firstChar(host) + SHORT_MASK, ...rest].join('.')
+  const labels = trimmed.slice(at + 1).split('.')
+  const maskedHost = firstChar(labels[0] ?? '') + SHORT_MASK
+  const domain = labels.length > 1 ? `${maskedHost}.${labels.at(-1) ?? ''}` : maskedHost
   return `${maskWord(trimmed.slice(0, at))}@${domain}`
 }
 
