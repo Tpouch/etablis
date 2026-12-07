@@ -1,4 +1,4 @@
-import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
+import { formatNames, MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
 import { LOGO_MIME_TYPES } from '@etabli/shared/site'
 import { fileTypeFromBuffer } from 'file-type'
 import sharp from 'sharp'
@@ -15,7 +15,9 @@ const PHOTO_TYPES: ReadonlySet<string> = new Set(PHOTO_MIME_TYPES)
 const LOGO_TYPES: ReadonlySet<string> = new Set(LOGO_MIME_TYPES)
 
 export class UnsupportedImageError extends Error {
-  constructor(message = 'Format non pris en charge. Utilisez une image JPEG, PNG ou WebP.') {
+  constructor(
+    message = `Format non pris en charge. Utilisez une image ${formatNames(PHOTO_MIME_TYPES)}.`,
+  ) {
     super(message)
     this.name = 'UnsupportedImageError'
   }
@@ -53,7 +55,7 @@ export function processLogo(bytes: Buffer): Promise<ProcessedImage> {
     bytes,
     LOGO_TYPES,
     LOGO_MAX_EDGE,
-    'Format non pris en charge. Utilisez un logo PNG ou WebP.',
+    `Format non pris en charge. Utilisez un logo ${formatNames(LOGO_MIME_TYPES)}.`,
   )
 }
 

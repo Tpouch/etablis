@@ -78,6 +78,9 @@ describe('processImage', () => {
     const gif = await solidImage(10, 10).gif().toBuffer()
 
     await expect(processImage(gif)).rejects.toThrow(UnsupportedImageError)
+    await expect(processImage(gif)).rejects.toThrow(
+      'Format non pris en charge. Utilisez une image JPG, PNG ou WebP.',
+    )
   })
 
   it('rejects a truncated JPEG', async () => {
@@ -113,6 +116,9 @@ describe('processLogo', () => {
     const jpeg = await solidImage(100, 100).jpeg().toBuffer()
 
     await expect(processLogo(jpeg)).rejects.toThrow(UnsupportedImageError)
+    await expect(processLogo(jpeg)).rejects.toThrow(
+      'Format non pris en charge. Utilisez un logo PNG ou WebP.',
+    )
   })
 
   it('rejects SVG', async () => {
