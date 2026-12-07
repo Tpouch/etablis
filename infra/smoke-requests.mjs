@@ -15,16 +15,22 @@ const photo = process.env.PHOTO_PATH
  * @param {string} method
  * @param {string} path
  * @param {{ host?: string, headers?: Record<string, string>, body?: string }} [options]
- * @returns {Promise<{ status: number, type: string }>}
+ * @returns {Promise<{ status: number, type: string, robots: string, text: string }>}
  */
 function send(method, path, { host = root, headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = request(
       { host: 'etabli-web', port: 3000, method, path, headers: { ...headers, host } },
       (res) => {
-        res.resume()
+        const chunks = []
+        res.on('data', (chunk) => chunks.push(chunk))
         res.on('end', () =>
-          resolve({ status: res.statusCode ?? 0, type: res.headers['content-type'] ?? '' }),
+          resolve({
+            status: res.statusCode ?? 0,
+            type: res.headers['content-type'] ?? '',
+            robots: String(res.headers['x-robots-tag'] ?? ''),
+            text: Buffer.concat(chunks).toString('utf8'),
+          }),
         )
       },
     )
@@ -46,13 +52,30 @@ function check(label, response, ok) {
 const health = await send('GET', '/api/health')
 check('GET /api/health through the rewrite', health, health.status === 200)
 
-// Wave 1 has no showcase page and no host routing yet: both hosts get the product page, so
-// only "no 5xx" means something today (on top of the EROFS check that follows this script).
-// Wave 2 tightens these to the product page and to the Lambert showcase, both 200.
 const product = await send('GET', '/')
-check(`GET / on ${root}`, product, product.status < 500)
+check(`GET / on ${root}`, product, product.status === 200)
+// A showcase host gets its site, server-rendered, and is kept out of search engines.
 const site = await send('GET', '/', { host: showcase })
-check(`GET / on ${showcase}`, site, site.status < 500)
+check(
+  `GET / on ${showcase}`,
+  site,
+  site.status === 200 && site.text.includes('Menuiserie Lambert') && site.text.includes('<h1'),
+)
+check(`X-Robots-Tag on ${showcase}`, site, site.robots === 'noindex, nofollow')
+// An unknown site answers 404 with a full French page, not Next's bare error shell.
+const unknownHost = `inconnu-${randomUUID().slice(0, 8)}.${root}`
+const unknown = await send('GET', '/', { host: unknownHost })
+check(
+  `GET / on ${unknownHost}`,
+  unknown,
+  unknown.status === 404 &&
+    unknown.text.includes('<html lang="fr"') &&
+    unknown.text.includes('<h1'),
+)
+check(`X-Robots-Tag on ${unknownHost}`, unknown, unknown.robots === 'noindex, nofollow')
+// The revalidation endpoint is for the API on the internal network only.
+const internal = await send('POST', '/internal/revalidate', { host: showcase })
+check(`POST /internal/revalidate on ${showcase}`, internal, internal.status === 404)
 
 const image = await send('GET', photo ?? '/missing')
 check(`GET ${photo} (a seeded photo)`, image, image.status === 200 && image.type === 'image/webp')
