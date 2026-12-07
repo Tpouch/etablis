@@ -3,10 +3,19 @@ import { z } from 'zod'
 import { accentSchema, photoRoleSchema, serviceAreaBandSchema } from './enums'
 import { emailSchema, phoneSchema, textField } from './fields'
 import { publicFileUrlSchema } from './files'
+import type { PhotoMimeType } from './quote-request'
 
 export const MAX_SERVICES = 12
 export const MAX_SERVICE_BULLETS = 6
 export const MAX_SERVICE_AREA_COMMUNES = 60
+/**
+ * The only logo formats: no JPEG, since a logo needs transparency, and never SVG, which can carry
+ * scripts.
+ */
+export const LOGO_MIME_TYPES = [
+  'image/png',
+  'image/webp',
+] as const satisfies readonly PhotoMimeType[]
 
 export const serviceAreaSchema = z.object({
   communes: z

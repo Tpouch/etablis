@@ -1,4 +1,5 @@
 import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
+import { LOGO_MIME_TYPES } from '@etabli/shared/site'
 import { fileTypeFromBuffer } from 'file-type'
 import sharp from 'sharp'
 
@@ -11,8 +12,7 @@ export const LOGO_MAX_EDGE = 600
 const MAX_INPUT_PIXELS = 50_000_000
 
 const PHOTO_TYPES: ReadonlySet<string> = new Set(PHOTO_MIME_TYPES)
-// No JPEG (a logo needs transparency) and never SVG, which can carry scripts.
-const LOGO_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/webp'])
+const LOGO_TYPES: ReadonlySet<string> = new Set(LOGO_MIME_TYPES)
 
 export class UnsupportedImageError extends Error {
   constructor(message = 'Format non pris en charge. Utilisez une image JPEG, PNG ou WebP.') {

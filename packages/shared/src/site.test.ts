@@ -7,6 +7,7 @@ import {
   type ServicesUpdate,
   type SiteSettingsUpdate,
   type SiteView,
+  LOGO_MIME_TYPES,
   organizationProfileSchema,
   serviceAreaSchema,
   servicesUpdateSchema,
@@ -228,6 +229,12 @@ describe('siteHeroPhotoSchema', () => {
     const hero = { heroPhotoUrl: publicFileUrl('org-1', 'hero.webp') }
     expect(siteHeroPhotoSchema.parse(hero)).toEqual(hero)
     expect(siteHeroPhotoSchema.safeParse({ heroPhotoUrl: null }).success).toBe(false)
+  })
+})
+
+describe('LOGO_MIME_TYPES', () => {
+  it('accepts PNG and WebP only, which keep transparency', () => {
+    expect(LOGO_MIME_TYPES).toEqual(['image/png', 'image/webp'])
   })
 })
 
