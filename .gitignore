@@ -41,5 +41,6 @@ uploads/
 .turbo/
 .vercel/
 .claude/settings.local.json
+.claude/worktrees/
 graphify-out/
 .superpowers/
