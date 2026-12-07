@@ -127,3 +127,88 @@ describe('tenancy guards', () => {
     expect(response.statusCode).toBe(500)
   })
 })
+
+describe('requireSameOrigin', () => {
+  const showcaseOrigins = [
+    'http://menuiserie-lambert.localhost:3000',
+    'https://lambert.etabli.devgoblin.fr',
+  ]
+  type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+  async function setupOrigin() {
+    const { app, deps } = await createTestApp()
+    for (const url of ['/api/app', '/api/demo', '/api/site/x', '/api/public/x']) {
+      app.route({
+        method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+        url,
+        handler: () => ({ ok: true }),
+      })
+    }
+    const send = (method: Method, url: string, origin?: string) =>
+      app.inject({ method, url, headers: origin === undefined ? {} : { origin } })
+    return { app, publicOrigin: deps.env.PUBLIC_ORIGIN, send }
+  }
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'] as const)(
+    'refuses a %s from a showcase site on every module',
+    async (method) => {
+      const { send } = await setupOrigin()
+
+      for (const url of ['/api/app', '/api/demo', '/api/site/x']) {
+        for (const origin of showcaseOrigins) {
+          const response = await send(method, url, origin)
+          expect(response.statusCode).toBe(403)
+          expect(response.json()).toEqual({ error: 'bad_origin' })
+        }
+      }
+    },
+  )
+
+  it('refuses a state-changing request without a usable Origin header', async () => {
+    const { send } = await setupOrigin()
+
+    expect((await send('POST', '/api/site/x')).statusCode).toBe(403)
+    expect((await send('POST', '/api/site/x', 'null')).statusCode).toBe(403)
+  })
+
+  it('guards the route, not the spelling of its path', async () => {
+    const { send } = await setupOrigin()
+
+    const response = await send('POST', '/api/%73ite/x?next=/api/public/', showcaseOrigins[0])
+
+    expect(response.statusCode).toBe(403)
+  })
+
+  it('lets a state-changing request from the web origin through', async () => {
+    const { publicOrigin, send } = await setupOrigin()
+
+    expect((await send('POST', '/api/site/x', publicOrigin)).statusCode).toBe(200)
+    expect((await send('DELETE', '/api/site/x', publicOrigin)).statusCode).toBe(200)
+  })
+
+  it('lets reads through from anywhere', async () => {
+    const { send } = await setupOrigin()
+
+    expect((await send('GET', '/api/site/x', showcaseOrigins[0])).statusCode).toBe(200)
+  })
+
+  it('leaves the public routes, posted from showcase sites, alone', async () => {
+    const { send } = await setupOrigin()
+
+    expect((await send('POST', '/api/public/x', showcaseOrigins[0])).statusCode).toBe(200)
+  })
+
+  it('leaves the auth routes to Better Auth, which checks origins itself', async () => {
+    const { app } = await setupOrigin()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/sign-in/email',
+      headers: { origin: showcaseOrigins[0] },
+      payload: { email: 'nobody@lambert.example', password: randomUUID() },
+    })
+
+    // Unknown credentials: Better Auth answered, the Origin check did not.
+    expect(response.statusCode).toBe(401)
+  })
+})

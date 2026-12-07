@@ -83,13 +83,51 @@ export function getOrg(request: FastifyRequest): ActiveOrganization {
 }
 
 /**
- * Declares the request properties the guards set, as `null` until they run.
- * Wrapped with fastify-plugin so they exist on every route of the API.
+ * onRequest hook: answers 403 unless the `Origin` header is the web origin.
+ *
+ * `SameSite=Lax` does not stop cross-site writes here: showcase sites live on
+ * subdomains, which are same-site, so their pages could post to the API with
+ * the owner's cookie. Browsers send `Origin` on every non-GET request,
+ * `sendBeacon` included.
+ */
+export async function requireSameOrigin(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply | undefined> {
+  const expected = new URL(request.server.deps.env.PUBLIC_ORIGIN).origin
+  if (request.headers.origin !== expected) return reply.code(403).send({ error: 'bad_origin' })
+  return undefined
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+/**
+ * Routes that take writes from other origins: the quote form posts from the
+ * showcase subdomains, and Better Auth runs its own origin check.
+ */
+const CROSS_ORIGIN_PREFIXES = ['/api/public', '/api/auth']
+
+const isUnder = (route: string, prefix: string) =>
+  route === prefix || route.startsWith(`${prefix}/`)
+
+/**
+ * Declares the request properties the guards set, as `null` until they run,
+ * and runs `requireSameOrigin` before every state-changing route outside the
+ * cross-origin ones. It matches the route Fastify resolved, not the raw URL, so
+ * an encoded spelling of the path cannot skip the check. Wrapped with
+ * fastify-plugin so all of this covers every route of the API.
  */
 const tenancy: FastifyPluginCallback = (app, _options, done) => {
   app.decorateRequest('user', null)
   app.decorateRequest('authSession', null)
   app.decorateRequest('org', null)
+
+  app.addHook('onRequest', async (request, reply) => {
+    const route = request.routeOptions.url
+    // No route: the not-found handler answers.
+    if (route === undefined || SAFE_METHODS.has(request.method)) return undefined
+    if (CROSS_ORIGIN_PREFIXES.some((prefix) => isUnder(route, prefix))) return undefined
+    return requireSameOrigin(request, reply)
+  })
   done()
 }
 
