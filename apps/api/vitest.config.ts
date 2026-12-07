@@ -5,7 +5,7 @@ export default defineConfig({
     name: 'api',
     globalSetup: ['./test/global-setup.ts'],
     coverage: {
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'seed/**/*.ts'],
       reporter: ['text', 'lcov'],
     },
   },
