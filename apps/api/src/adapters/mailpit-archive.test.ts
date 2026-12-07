@@ -1,3 +1,4 @@
+import { demoMailSchema, demoMailSummarySchema } from '@etabli/shared/demo'
 import { describe, expect, it, vi } from 'vitest'
 import { MailpitArchive } from './mailpit-archive'
 
@@ -11,11 +12,16 @@ function stubFetch(body: unknown, status = 200) {
   )
 }
 
+const from = { Name: 'Menuiserie Lambert', Address: 'no-reply@etabli.devgoblin.fr' }
+const to = [{ Name: '', Address: 'demo-ab2c7d@demo.etabli.invalid' }]
+
 const message = {
   ID: 'msg-1',
   Subject: 'Votre demande DEV-2026-0001',
-  To: [{ Name: '', Address: 'demo-ab2c7d@demo.etabli.invalid' }],
-  Date: '2026-12-07T10:00:00Z',
+  From: from,
+  To: to,
+  // Mailpit writes RFC 3339 with nanoseconds, and the offset of the sender's date.
+  Date: '2026-12-07T11:00:00.123456789+01:00',
   Tags: ['demo-ab2c7d'],
   Text: 'Bonjour C•••••,\n\nnous avons   bien reçu votre demande.',
   HTML: '<p>Bonjour C•••••</p>',
@@ -28,15 +34,17 @@ describe('MailpitArchive', () => {
         {
           ID: 'msg-1',
           Subject: 'Votre demande',
-          To: [{ Name: '', Address: 'demo-ab2c7d@demo.etabli.invalid' }],
-          Created: '2026-12-07T10:00:00Z',
+          From: from,
+          To: to,
+          Created: '2026-12-07T10:00:00.5Z',
           Snippet: 'Bonjour C•••••',
           Tags: ['demo-ab2c7d'],
         },
         {
           ID: 'msg-2',
           Subject: 'Autre instance',
-          To: [],
+          From: null,
+          To: null,
           Created: '2026-12-07T10:00:00Z',
           Snippet: '',
           Tags: ['demo-zzzzzz'],
@@ -52,12 +60,25 @@ describe('MailpitArchive', () => {
     expect(mails).toEqual([
       {
         id: 'msg-1',
+        from: { name: 'Menuiserie Lambert', address: 'no-reply@etabli.devgoblin.fr' },
+        to: [{ name: '', address: 'demo-ab2c7d@demo.etabli.invalid' }],
         subject: 'Votre demande',
-        to: 'demo-ab2c7d@demo.etabli.invalid',
-        receivedAt: '2026-12-07T10:00:00Z',
         snippet: 'Bonjour C•••••',
+        createdAt: '2026-12-07T10:00:00.500Z',
       },
     ])
+    expect(demoMailSummarySchema.array().parse(mails)).toEqual(mails)
+  })
+
+  it('maps a message without sender or recipients to empty mailboxes', async () => {
+    const fetch = stubFetch({
+      messages: [{ ...message, Snippet: '', Created: message.Date, From: null, To: null }],
+    })
+
+    const [mail] = await new MailpitArchive(API, fetch).list('demo-ab2c7d')
+
+    expect(mail).toMatchObject({ from: { name: '', address: '' }, to: [] })
+    expect(demoMailSummarySchema.parse(mail)).toEqual(mail)
   })
 
   it('returns a message that carries the tag', async () => {
@@ -68,13 +89,15 @@ describe('MailpitArchive', () => {
     expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/message/msg-1`, { method: 'GET' })
     expect(mail).toEqual({
       id: 'msg-1',
+      from: { name: 'Menuiserie Lambert', address: 'no-reply@etabli.devgoblin.fr' },
+      to: [{ name: '', address: 'demo-ab2c7d@demo.etabli.invalid' }],
       subject: 'Votre demande DEV-2026-0001',
-      to: 'demo-ab2c7d@demo.etabli.invalid',
-      receivedAt: '2026-12-07T10:00:00Z',
       snippet: 'Bonjour C•••••, nous avons bien reçu votre demande.',
+      createdAt: '2026-12-07T10:00:00.123Z',
       text: message.Text,
       html: message.HTML,
     })
+    expect(demoMailSchema.parse(mail)).toEqual(mail)
   })
 
   it('returns null when the message lacks the tag', async () => {

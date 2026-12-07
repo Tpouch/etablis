@@ -1,3 +1,4 @@
+import { demoMailSchema, demoMailSummarySchema } from '@etabli/shared/demo'
 import { describe, expect, it } from 'vitest'
 import { InvalidStorageKeyError } from '../src/adapters/local-disk-storage'
 import { type ArchivedMail, FakeMailArchive, InMemoryStorage } from './fakes'
@@ -34,10 +35,11 @@ describe('InMemoryStorage', () => {
 describe('FakeMailArchive', () => {
   const mail = (id: string, tag: string): ArchivedMail => ({
     id,
+    from: { name: 'Menuiserie Lambert', address: 'no-reply@etabli.devgoblin.fr' },
+    to: [{ name: '', address: `${tag}@demo.etabli.invalid` }],
     subject: 'Votre demande',
-    to: `${tag}@demo.etabli.invalid`,
-    receivedAt: '2026-12-07T10:00:00Z',
     snippet: 'Bonjour',
+    createdAt: '2026-12-07T10:00:00.000Z',
     html: '<p>Bonjour</p>',
     text: 'Bonjour',
     tags: [tag],
@@ -47,9 +49,14 @@ describe('FakeMailArchive', () => {
     const archive = new FakeMailArchive()
     archive.messages.push(mail('1', 'demo-aaaaaa'), mail('2', 'demo-bbbbbb'))
 
-    expect((await archive.list('demo-aaaaaa')).map(({ id }) => id)).toEqual(['1'])
+    const list = await archive.list('demo-aaaaaa')
+    expect(list.map(({ id }) => id)).toEqual(['1'])
+    expect(demoMailSummarySchema.array().parse(list)).toEqual(list)
     expect(await archive.get('demo-aaaaaa', '2')).toBeNull()
-    expect((await archive.get('demo-bbbbbb', '2'))?.html).toBe('<p>Bonjour</p>')
+    const full = await archive.get('demo-bbbbbb', '2')
+    expect(full?.html).toBe('<p>Bonjour</p>')
+    expect(full).not.toHaveProperty('tags')
+    expect(demoMailSchema.parse(full)).toEqual(full)
   })
 
   it('records and applies deletions by tag', async () => {
