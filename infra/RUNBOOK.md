@@ -254,3 +254,22 @@ reviewed. To take a new one, read the digest of its tag and replace it, in its o
 ```sh
 docker buildx imagetools inspect node:24-alpine --format '{{json .Manifest.Digest}}'
 ```
+
+### Migrating from the `proxy` network
+
+Stacks deployed before `etabli-edge` reached `web` over the shared `proxy` network, trusted Nginx
+Proxy Manager's static address (`PROXY_IP`) and published `web` on the loopback port (`WEB_PORT`).
+To move one, in this order:
+
+1. Create the network: `docker network create etabli-edge`.
+2. Attach Nginx Proxy Manager to it (section 5) and redeploy its stack. This recreates its
+   container, so every site it serves is down for a few seconds. Its `ipv4_address` on `proxy` can
+   go at the same time.
+3. Deploy the new version of this stack. The proxy host keeps working: on `etabli-edge`, `web`
+   still answers to its service name.
+4. Check the networks with the commands of section 4: only Nginx Proxy Manager and `web` on
+   `etabli-edge`, and `api` on the internal network only.
+5. In the proxy host, set the forward hostname to `etabli-web` (section 5).
+6. Remove `PROXY_NETWORK`, `PROXY_IP` and `WEB_PORT` from the stack's environment: nothing reads
+   them any more. Keep the `proxy` network if other stacks use it.
+7. Seed the template businesses (section 6), then add the showcase monitor (section 7).
