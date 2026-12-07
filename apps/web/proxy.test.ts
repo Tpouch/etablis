@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   getRewrittenUrl,
   isRewrite,
@@ -7,7 +9,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { siteExists } from './lib/site-exists'
-import { config, proxy } from './proxy'
+import { config, proxy, SITE_PAGES } from './proxy'
 
 vi.mock('./lib/site-exists', () => ({ siteExists: vi.fn() }))
 
@@ -70,6 +72,17 @@ describe('proxy', () => {
       expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
     },
   )
+
+  it('lists every page of app/sites/[slug], so none of them answers 404', () => {
+    // Vitest runs from apps/web.
+    const pages = readdirSync(join(process.cwd(), 'app/sites/[slug]'), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('['))
+      .map((entry) => `/${entry.name}`)
+
+    expect([...SITE_PAGES].sort()).toEqual(['/', ...pages].sort())
+  })
 
   it('answers 404 to a showcase host whose site does not exist, before any render', async () => {
     vi.mocked(siteExists).mockResolvedValue(false)
