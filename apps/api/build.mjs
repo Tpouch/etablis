@@ -1,6 +1,9 @@
 // Bundles the API for production (see docs/adr/0001). `@etabli/*` workspace packages ship
 // TypeScript source, so they are inlined; every other dependency stays external and is
 // installed next to the bundle (`pnpm install --prod` in the Docker image).
+// devDependencies the code imports are inlined too: better-auth is one, because the lockfile
+// gives it optional peers from the rest of the workspace (next, react, vitest) that would
+// otherwise be installed in the image.
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
