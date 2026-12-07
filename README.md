@@ -50,17 +50,17 @@ Stop them with `pnpm services:down`.
 
 ## Commands
 
-| Command                            | What it does                                  |
-| ---------------------------------- | --------------------------------------------- |
-| `pnpm env:init`                    | Create the root `.env` with generated secrets |
-| `pnpm dev`                         | Run local services, web and API               |
-| `pnpm lint`                        | Check formatting (Prettier) and run ESLint    |
-| `pnpm format`                      | Format every file with Prettier               |
-| `pnpm typecheck`                   | Type-check every package                      |
-| `pnpm test`                        | Run the unit and integration tests (Vitest)   |
-| `pnpm test:coverage`               | Same, with coverage reports in `*/coverage/`  |
-| `pnpm test:e2e`                    | Run the end-to-end tests (Playwright)         |
-| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations and load the demo data       |
+| Command                            | What it does                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| `pnpm env:init`                    | Create the root `.env` with generated secrets                             |
+| `pnpm dev`                         | Run local services, web and API                                           |
+| `pnpm lint`                        | Check formatting (Prettier) and run ESLint                                |
+| `pnpm format`                      | Format every file with Prettier                                           |
+| `pnpm typecheck`                   | Type-check every package                                                  |
+| `pnpm test`                        | Run the unit and integration tests (Vitest)                               |
+| `pnpm test:coverage`               | Same, with coverage reports in `*/coverage/`                              |
+| `pnpm test:e2e`                    | Run the end-to-end tests (Playwright), available once T18 lands           |
+| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations (once T02 lands) and load the demo data (once T06 lands) |
 
 ## License
 
