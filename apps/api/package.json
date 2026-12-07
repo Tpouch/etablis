@@ -26,6 +26,7 @@
     "@etabli/shared": "workspace:*",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   }
