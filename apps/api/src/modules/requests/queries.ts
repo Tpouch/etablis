@@ -253,3 +253,19 @@ export function changeRequestStatus(
     return 'changed'
   })
 }
+
+/** Adds a note to the request; `false` when the request does not exist in the organization. */
+export async function addRequestNote(
+  db: Db,
+  organizationId: string,
+  id: string,
+  note: { authorId: string; content: string },
+): Promise<boolean> {
+  const [request] = await db
+    .select({ id: quoteRequest.id })
+    .from(quoteRequest)
+    .where(byIdInOrganization(organizationId, id))
+  if (!request) return false
+  await db.insert(quoteRequestNote).values({ organizationId, quoteRequestId: id, ...note })
+  return true
+}

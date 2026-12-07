@@ -1,6 +1,7 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
 import { apiErrorSchema } from '@etabli/shared/errors'
 import {
+  noteCreateSchema,
   requestDetailSchema,
   requestListQuerySchema,
   requestListSchema,
@@ -8,7 +9,13 @@ import {
 } from '@etabli/shared/requests'
 import { z } from 'zod'
 import { getOrg, getUser } from '../../plugins/tenancy'
-import { changeRequestStatus, listRequests, loadRequestDetail, markRequestRead } from './queries'
+import {
+  addRequestNote,
+  changeRequestStatus,
+  listRequests,
+  loadRequestDetail,
+  markRequestRead,
+} from './queries'
 
 const requestParamsSchema = z.object({ id: z.string() })
 const NOT_FOUND = { error: 'not_found' } as const
@@ -73,6 +80,28 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
       }
       const detail = await loadRequestDetail(db, orgId, request.params.id)
       return detail ?? reply.code(404).send(NOT_FOUND)
+    },
+  )
+
+  app.post(
+    '/app/requests/:id/notes',
+    {
+      schema: {
+        params: requestParamsSchema,
+        body: noteCreateSchema,
+        response: { 201: requestDetailSchema, 400: apiErrorSchema, 404: apiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const { db } = app.deps
+      const orgId = getOrg(request).id
+      const added = await addRequestNote(db, orgId, request.params.id, {
+        authorId: getUser(request).id,
+        content: request.body.content,
+      })
+      const detail = added ? await loadRequestDetail(db, orgId, request.params.id) : null
+      if (!detail) return reply.code(404).send(NOT_FOUND)
+      return reply.code(201).send(detail)
     },
   )
   done()

@@ -28,6 +28,14 @@ const patchStatus = (id: string, status: string) =>
     payload: { status },
   })
 
+const postNote = (id: string, content: string) =>
+  app.inject({
+    method: 'POST',
+    url: `/api/app/requests/${id}/notes`,
+    headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
+    payload: { content },
+  })
+
 /** Seconds after a fixed instant, so tests control the order of `created_at`. */
 const at = (seconds: number) => new Date(Date.UTC(2026, 10, 1, 9) + seconds * 1000)
 
@@ -80,6 +88,16 @@ describe('organization isolation', () => {
     const before = await snapshot(bRequestId)
 
     const response = await patchStatus(bRequestId, 'in_progress')
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect(await snapshot(bRequestId)).toEqual(before)
+  })
+
+  it('answers 404 to a note on another organization request, adding nothing', async () => {
+    const before = await snapshot(bRequestId)
+
+    const response = await postNote(bRequestId, 'Rappeler demain.')
 
     expect(response.statusCode).toBe(404)
     expect(response.json()).toEqual({ error: 'not_found' })
@@ -286,5 +304,31 @@ describe('PATCH /api/app/requests/:id/status', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json()).toMatchObject({ error: 'invalid_request' })
+  })
+})
+
+describe('POST /api/app/requests/:id/notes', () => {
+  it('adds a note signed by its author', async () => {
+    const id = await insertRequest(db, a.orgId)
+
+    const response = await postNote(id, '  Rappeler en fin de journée.  ')
+
+    expect(response.statusCode).toBe(201)
+    const detail = requestDetailSchema.parse(response.json())
+    expect(detail.notes).toMatchObject([
+      { authorName: 'org-a', content: 'Rappeler en fin de journée.' },
+    ])
+    const reloaded = requestDetailSchema.parse((await get(`/api/app/requests/${id}`)).json())
+    expect(reloaded.notes).toEqual(detail.notes)
+  })
+
+  it('refuses an empty note', async () => {
+    const id = await insertRequest(db, a.orgId)
+
+    const response = await postNote(id, '   ')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: 'invalid_request' })
+    expect((await snapshot(id)).notes).toEqual([])
   })
 })
