@@ -7,5 +7,10 @@ export default defineConfig({
     name: 'web',
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
+    coverage: {
+      include: ['**/*.{ts,tsx}'],
+      exclude: ['.next/**', '**/*.config.ts', 'vitest.setup.ts'],
+      reporter: ['text', 'lcov'],
+    },
   },
 })
