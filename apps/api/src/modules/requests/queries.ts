@@ -1,3 +1,4 @@
+import type { QuoteStatus } from '@etabli/shared/enums'
 import {
   type CountsByStatus,
   REQUESTS_PAGE_SIZE,
@@ -6,6 +7,7 @@ import {
   type RequestListItem,
   type RequestListQuery,
 } from '@etabli/shared/requests'
+import { canTransition } from '@etabli/shared/status'
 import { and, asc, count, desc, eq, ilike, isNull, or, type SQL } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import {
@@ -216,4 +218,38 @@ export async function loadRequestDetail(
     notes: notes.map((note) => ({ ...note, createdAt: note.createdAt.toISOString() })),
     history: history.map((entry) => ({ ...entry, createdAt: entry.createdAt.toISOString() })),
   }
+}
+
+/**
+ * Moves the request to `status` and records the change and its author, if the workflow allows it.
+ * The row is locked first, so two concurrent changes cannot both start from the same status.
+ */
+export function changeRequestStatus(
+  db: Db,
+  organizationId: string,
+  id: string,
+  change: { status: QuoteStatus; authorId: string },
+): Promise<'changed' | 'not_found' | 'invalid_transition'> {
+  return db.transaction(async (tx) => {
+    const [request] = await tx
+      .select({ status: quoteRequest.status })
+      .from(quoteRequest)
+      .where(byIdInOrganization(organizationId, id))
+      .for('update')
+    if (!request) return 'not_found'
+    if (!canTransition(request.status, change.status)) return 'invalid_transition'
+
+    await tx
+      .update(quoteRequest)
+      .set({ status: change.status })
+      .where(byIdInOrganization(organizationId, id))
+    await tx.insert(quoteRequestStatusHistory).values({
+      organizationId,
+      quoteRequestId: id,
+      previousStatus: request.status,
+      newStatus: change.status,
+      authorId: change.authorId,
+    })
+    return 'changed'
+  })
 }

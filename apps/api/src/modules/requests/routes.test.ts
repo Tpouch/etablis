@@ -20,6 +20,14 @@ let bRequestId: string
 const get = (url: string, cookie = a.cookie) =>
   app.inject({ method: 'GET', url, headers: { cookie } })
 
+const patchStatus = (id: string, status: string) =>
+  app.inject({
+    method: 'PATCH',
+    url: `/api/app/requests/${id}/status`,
+    headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
+    payload: { status },
+  })
+
 /** Seconds after a fixed instant, so tests control the order of `created_at`. */
 const at = (seconds: number) => new Date(Date.UTC(2026, 10, 1, 9) + seconds * 1000)
 
@@ -66,6 +74,16 @@ describe('organization isolation', () => {
     expect(response.json()).toEqual({ error: 'not_found' })
     expect(await snapshot(bRequestId)).toEqual(before)
     expect(before.row?.readAt).toBeNull()
+  })
+
+  it('answers 404 to a status change of another organization request, leaving it unchanged', async () => {
+    const before = await snapshot(bRequestId)
+
+    const response = await patchStatus(bRequestId, 'in_progress')
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect(await snapshot(bRequestId)).toEqual(before)
   })
 })
 
@@ -230,5 +248,43 @@ describe('GET /api/app/requests/:id', () => {
 
     expect(response.statusCode).toBe(404)
     expect(response.json()).toEqual({ error: 'not_found' })
+  })
+})
+
+describe('PATCH /api/app/requests/:id/status', () => {
+  it('moves a new request in progress and records who did it', async () => {
+    const id = await insertRequest(db, a.orgId, { createdAt: at(0) })
+
+    const response = await patchStatus(id, 'in_progress')
+
+    expect(response.statusCode).toBe(200)
+    const detail = requestDetailSchema.parse(response.json())
+    expect(detail.status).toBe('in_progress')
+    expect(detail.history).toMatchObject([
+      { previousStatus: null, newStatus: 'new', authorName: null },
+      { previousStatus: 'new', newStatus: 'in_progress', authorName: 'org-a' },
+    ])
+    const { history } = await snapshot(id)
+    expect(history.find((entry) => entry.newStatus === 'in_progress')?.authorId).toBe(a.userId)
+  })
+
+  it('answers 422 to a transition the workflow forbids, leaving the request unchanged', async () => {
+    const id = await insertRequest(db, a.orgId)
+    const before = await snapshot(id)
+
+    const response = await patchStatus(id, 'won')
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toEqual({ error: 'invalid_transition' })
+    expect(await snapshot(id)).toEqual(before)
+  })
+
+  it('refuses an unknown status', async () => {
+    const id = await insertRequest(db, a.orgId)
+
+    const response = await patchStatus(id, 'archived')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: 'invalid_request' })
   })
 })
