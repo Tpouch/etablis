@@ -1,10 +1,12 @@
-import { requestListSchema } from '@etabli/shared/requests'
+import { requestDetailSchema, requestListSchema } from '@etabli/shared/requests'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../../../test/app'
 import { createOrgWithOwner } from '../../../test/auth'
 import { getTestDb, truncateAll } from '../../../test/db'
 import { InMemoryStorage } from '../../../test/fakes'
 import { insertRequest, insertRequestPhoto } from '../../../test/requests'
+import { quoteRequest, quoteRequestNote, quoteRequestStatusHistory } from '../../db/schema'
 
 const storage = new InMemoryStorage()
 const { app, deps } = await createTestApp({ storage })
@@ -13,6 +15,7 @@ const db = deps.db
 type Org = Awaited<ReturnType<typeof createOrgWithOwner>>
 let a: Org
 let b: Org
+let bRequestId: string
 
 const get = (url: string, cookie = a.cookie) =>
   app.inject({ method: 'GET', url, headers: { cookie } })
@@ -24,8 +27,22 @@ beforeEach(async () => {
   await truncateAll(getTestDb())
   a = await createOrgWithOwner(deps, { slug: 'org-a', name: 'Menuiserie A' })
   b = await createOrgWithOwner(deps, { slug: 'org-b', name: 'Paysage B' })
-  await insertRequest(db, b.orgId, { name: 'Bastien Berger' })
+  bRequestId = await insertRequest(db, b.orgId, { name: 'Bastien Berger' })
 })
+
+/** Everything a workspace route could change on a request: the row, its notes and history. */
+async function snapshot(id: string) {
+  const [row] = await db.select().from(quoteRequest).where(eq(quoteRequest.id, id))
+  const notes = await db
+    .select()
+    .from(quoteRequestNote)
+    .where(eq(quoteRequestNote.quoteRequestId, id))
+  const history = await db
+    .select()
+    .from(quoteRequestStatusHistory)
+    .where(eq(quoteRequestStatusHistory.quoteRequestId, id))
+  return { row, notes, history }
+}
 
 describe('organization isolation', () => {
   it('lists only the active organization requests', async () => {
@@ -38,6 +55,17 @@ describe('organization isolation', () => {
     expect(list.items.map((item) => item.id)).toEqual([aRequestId])
     expect(list.total).toBe(1)
     expect(list.countsByStatus).toEqual({ new: 1, in_progress: 0, quote_sent: 0, won: 0, lost: 0 })
+  })
+
+  it('answers 404 for the detail of another organization request, leaving it unread', async () => {
+    const before = await snapshot(bRequestId)
+
+    const response = await get(`/api/app/requests/${bRequestId}`)
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect(await snapshot(bRequestId)).toEqual(before)
+    expect(before.row?.readAt).toBeNull()
   })
 })
 
@@ -135,5 +163,72 @@ describe('GET /api/app/requests', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json()).toMatchObject({ error: 'invalid_request' })
+  })
+})
+
+describe('GET /api/app/requests/:id', () => {
+  it('returns the request with its photos, notes and history', async () => {
+    const id = await insertRequest(db, a.orgId, { createdAt: at(0), reference: 'DEV-2026-0142' })
+    const photoId = await insertRequestPhoto({ db, storage }, a.orgId, id, Buffer.from('photo'))
+    await db.insert(quoteRequestNote).values([
+      {
+        organizationId: a.orgId,
+        quoteRequestId: id,
+        authorId: a.userId,
+        content: 'Rappeler.',
+        createdAt: at(20),
+      },
+      {
+        organizationId: a.orgId,
+        quoteRequestId: id,
+        authorId: null,
+        content: 'Photos reçues.',
+        createdAt: at(10),
+      },
+    ])
+
+    const response = await get(`/api/app/requests/${id}`)
+
+    expect(response.statusCode).toBe(200)
+    const detail = requestDetailSchema.parse(response.json())
+    expect(detail).toMatchObject({
+      id,
+      reference: 'DEV-2026-0142',
+      name: 'Claire Martin',
+      email: 'claire.martin@mail.example',
+      phone: '06 39 98 12 34',
+      budget: '5k_10k',
+      timeframe: 'within_3_months',
+      timeframeDependsOnOtherWork: false,
+      contactPreference: 'phone',
+      consentAt: at(0).toISOString(),
+      photoCount: 1,
+      photos: [{ id: photoId, url: `/api/app/requests/${id}/photos/${photoId}` }],
+      history: [{ previousStatus: null, newStatus: 'new', authorName: null }],
+    })
+    expect(detail.notes).toMatchObject([
+      { authorName: null, content: 'Photos reçues.', createdAt: at(10).toISOString() },
+      { authorName: 'org-a', content: 'Rappeler.', createdAt: at(20).toISOString() },
+    ])
+  })
+
+  it('marks the request read the first time only', async () => {
+    const id = await insertRequest(db, a.orgId)
+
+    const first = requestDetailSchema.parse((await get(`/api/app/requests/${id}`)).json())
+    const { row: afterFirst } = await snapshot(id)
+    await get(`/api/app/requests/${id}`)
+    const { row: afterSecond } = await snapshot(id)
+
+    expect(first.unread).toBe(false)
+    expect(afterFirst?.readAt).toBeInstanceOf(Date)
+    expect(afterSecond?.readAt).toEqual(afterFirst?.readAt)
+  })
+
+  it('answers 404 for an unknown id', async () => {
+    const response = await get('/api/app/requests/nope')
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
   })
 })

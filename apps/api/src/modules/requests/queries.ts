@@ -1,13 +1,20 @@
 import {
   type CountsByStatus,
   REQUESTS_PAGE_SIZE,
+  type RequestDetail,
   type RequestList,
   type RequestListItem,
   type RequestListQuery,
 } from '@etabli/shared/requests'
-import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, or, type SQL } from 'drizzle-orm'
 import type { Db } from '../../db/client'
-import { quoteRequest, quoteRequestPhoto } from '../../db/schema'
+import {
+  quoteRequest,
+  quoteRequestNote,
+  quoteRequestPhoto,
+  quoteRequestStatusHistory,
+  user,
+} from '../../db/schema'
 
 // Every query below filters by `organization_id`: a request of another organization reads as missing.
 
@@ -51,8 +58,18 @@ type ListItemRow = Omit<RequestListItem, 'createdAt' | 'unread'> & {
   readAt: Date | null
 }
 
-function toListItem({ readAt, createdAt, ...row }: ListItemRow): RequestListItem {
-  return { ...row, createdAt: createdAt.toISOString(), unread: readAt === null }
+function toListItem(row: ListItemRow): RequestListItem {
+  return {
+    id: row.id,
+    reference: row.reference,
+    workType: row.workType,
+    commune: row.commune,
+    name: row.name,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    unread: row.readAt === null,
+    photoCount: row.photoCount,
+  }
 }
 
 /** Requests of the organization matching `where`, newest first. */
@@ -106,4 +123,97 @@ export async function listRequests(
     ? countsByStatus[status]
     : Object.values(countsByStatus).reduce((sum, n) => sum + n, 0)
   return { items, total, countsByStatus }
+}
+
+const byIdInOrganization = (organizationId: string, id: string) =>
+  and(eq(quoteRequest.organizationId, organizationId), eq(quoteRequest.id, id))
+
+/** Sets `read_at` the first time the request is opened; a later opening keeps the first date. */
+export async function markRequestRead(
+  db: Db,
+  organizationId: string,
+  id: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(quoteRequest)
+    .set({ readAt: now })
+    .where(and(byIdInOrganization(organizationId, id), isNull(quoteRequest.readAt)))
+}
+
+/** The request with its photos, notes and status history, oldest first; `null` when missing. */
+export async function loadRequestDetail(
+  db: Db,
+  organizationId: string,
+  id: string,
+): Promise<RequestDetail | null> {
+  const [request] = await db
+    .select()
+    .from(quoteRequest)
+    .where(byIdInOrganization(organizationId, id))
+  if (!request) return null
+
+  const [photos, notes, history] = await Promise.all([
+    db
+      .select({ id: quoteRequestPhoto.id })
+      .from(quoteRequestPhoto)
+      .where(
+        and(
+          eq(quoteRequestPhoto.organizationId, organizationId),
+          eq(quoteRequestPhoto.quoteRequestId, id),
+        ),
+      )
+      .orderBy(asc(quoteRequestPhoto.createdAt), asc(quoteRequestPhoto.storageKey)),
+    db
+      .select({
+        id: quoteRequestNote.id,
+        authorName: user.name,
+        content: quoteRequestNote.content,
+        createdAt: quoteRequestNote.createdAt,
+      })
+      .from(quoteRequestNote)
+      .leftJoin(user, eq(user.id, quoteRequestNote.authorId))
+      .where(
+        and(
+          eq(quoteRequestNote.organizationId, organizationId),
+          eq(quoteRequestNote.quoteRequestId, id),
+        ),
+      )
+      .orderBy(asc(quoteRequestNote.createdAt), asc(quoteRequestNote.id)),
+    db
+      .select({
+        id: quoteRequestStatusHistory.id,
+        previousStatus: quoteRequestStatusHistory.previousStatus,
+        newStatus: quoteRequestStatusHistory.newStatus,
+        authorName: user.name,
+        createdAt: quoteRequestStatusHistory.createdAt,
+      })
+      .from(quoteRequestStatusHistory)
+      .leftJoin(user, eq(user.id, quoteRequestStatusHistory.authorId))
+      .where(
+        and(
+          eq(quoteRequestStatusHistory.organizationId, organizationId),
+          eq(quoteRequestStatusHistory.quoteRequestId, id),
+        ),
+      )
+      .orderBy(asc(quoteRequestStatusHistory.createdAt), asc(quoteRequestStatusHistory.id)),
+  ])
+
+  return {
+    ...toListItem({ ...request, photoCount: photos.length }),
+    description: request.description,
+    budget: request.budget,
+    timeframe: request.timeframe,
+    timeframeDependsOnOtherWork: request.timeframeDepends,
+    email: request.email,
+    phone: request.phone,
+    contactPreference: request.contactPreference,
+    consentAt: request.consentAt.toISOString(),
+    photos: photos.map((photo) => ({
+      id: photo.id,
+      url: `/api/app/requests/${id}/photos/${photo.id}`,
+    })),
+    notes: notes.map((note) => ({ ...note, createdAt: note.createdAt.toISOString() })),
+    history: history.map((entry) => ({ ...entry, createdAt: entry.createdAt.toISOString() })),
+  }
 }
