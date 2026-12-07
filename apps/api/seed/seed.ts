@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { formatReference } from '@etabli/shared/reference'
 import { eq } from 'drizzle-orm'
 import type { PgTable, PgInsertValue } from 'drizzle-orm/pg-core'
@@ -42,19 +43,29 @@ export const templateOrgId = (slug: string): string => seedId(slug)
 export const LAMBERT_ORG_ID = templateOrgId('menuiserie-lambert')
 export const MOREL_ORG_ID = templateOrgId('morel-paysage')
 
+export interface SeedOptions {
+  /**
+   * Folder of the template photos. Given by the caller, because the seed runs both from source
+   * (`seed/photos`) and bundled in the API image, where the photos are copied next to the bundle.
+   */
+  photosDir: string
+  templates?: readonly TemplateBusiness[]
+}
+
 /**
  * Writes the template businesses, their sites and their inbox. Idempotent: each run replaces the
  * templates (rows and files) with the same content and the same ids, and touches nothing else.
  */
 export async function seedTemplates(
   deps: Pick<AppDeps, 'db' | 'storage'>,
-  templates: readonly TemplateBusiness[] = TEMPLATES,
+  { photosDir, templates = TEMPLATES }: SeedOptions,
 ): Promise<void> {
-  for (const template of templates) await seedTemplate(deps, template)
+  for (const template of templates) await seedTemplate(deps, photosDir, template)
 }
 
 async function seedTemplate(
   { db, storage }: Pick<AppDeps, 'db' | 'storage'>,
+  photosDir: string,
   template: TemplateBusiness,
 ): Promise<void> {
   const orgId = templateOrgId(template.slug)
@@ -62,7 +73,7 @@ async function seedTemplate(
   // Every file is named after its content, so new files never overwrite the ones in use.
   const files = new Map<string, ProcessedImage>()
   const store = async (file: string, keyOf: (name: string) => string, stem: string) => {
-    const image = await photo(file)
+    const image = await photo(join(photosDir, file))
     const key = keyOf(hashedName(stem, image.bytes))
     files.set(key, image)
     return { key, image }
@@ -279,13 +290,11 @@ function seedId(...parts: (string | number)[]): string {
 // Several rows share a photo, and tests seed many times: each file is processed once per process.
 const processed = new Map<string, Promise<ProcessedImage>>()
 
-function photo(file: string): Promise<ProcessedImage> {
-  let image = processed.get(file)
+function photo(path: string): Promise<ProcessedImage> {
+  let image = processed.get(path)
   if (!image) {
-    image = readFile(new URL(`photos/${file}`, import.meta.url)).then((bytes) =>
-      processImage(bytes),
-    )
-    processed.set(file, image)
+    image = readFile(path).then((bytes) => processImage(bytes))
+    processed.set(path, image)
   }
   return image
 }

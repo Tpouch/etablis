@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { canTransition } from '@etabli/shared/status'
 import { quoteRequestCreateSchema } from '@etabli/shared/quote-request'
 import { projectCreateSchema } from '@etabli/shared/project'
@@ -32,6 +34,9 @@ import type { TemplateBusiness } from './data/template'
 
 const db = getTestDb()
 const storage = new InMemoryStorage()
+const photosDir = fileURLToPath(new URL('photos', import.meta.url))
+const seed = (templates?: readonly TemplateBusiness[]) =>
+  seedTemplates({ db, storage }, { photosDir, templates })
 
 const tables = {
   organization,
@@ -87,7 +92,7 @@ async function lambertHeroKey(): Promise<string | null | undefined> {
 
 beforeAll(async () => {
   await truncateAll(db)
-  await seedTemplates({ db, storage })
+  await seed()
 }, 60_000)
 
 describe('seedTemplates', () => {
@@ -270,10 +275,20 @@ describe('seedTemplates', () => {
     const rows = await snapshot()
     const files = storedFiles()
 
-    await seedTemplates({ db, storage })
+    await seed()
 
     expect(await snapshot()).toEqual(rows)
     expect(storedFiles()).toEqual(files)
+  })
+
+  it('reads the photos from the folder it is given', async () => {
+    const rows = await snapshot()
+
+    await expect(
+      seedTemplates({ db, storage }, { photosDir: join(photosDir, 'missing') }),
+    ).rejects.toThrow(/ENOENT/)
+
+    expect(await snapshot()).toEqual(rows)
   })
 
   it('leaves other businesses alone', async () => {
@@ -288,7 +303,7 @@ describe('seedTemplates', () => {
     })
     await storage.put('orgs/other-org/public/logo.webp', Buffer.from('x'), 'image/webp')
 
-    await seedTemplates({ db, storage })
+    await seed()
 
     expect(await db.$count(organization, eq(organization.id, other.id))).toBe(1)
     expect(await storage.get('orgs/other-org/public/logo.webp')).not.toBeNull()
@@ -303,7 +318,7 @@ describe('seedTemplates', () => {
     // Only the database checks that a request's service exists: the insert fails in the transaction.
     for (const request of broken.requests) request.serviceKey = 'inconnue'
 
-    await expect(seedTemplates({ db, storage }, [broken])).rejects.toThrow()
+    await expect(seed([broken])).rejects.toThrow()
 
     expect(await snapshot()).toEqual(rows)
     for (const [key, file] of files) expect(storage.files.get(key), key).toEqual(file)
@@ -314,14 +329,14 @@ describe('seedTemplates', () => {
     changed.settings.heroPhoto = 'porte.jpg'
     const oldHero = await lambertHeroKey()
 
-    await seedTemplates({ db, storage }, [changed])
+    await seed([changed])
 
     const newHero = await lambertHeroKey()
     expect(newHero).not.toBe(oldHero)
     expect(newHero && storage.files.has(newHero)).toBe(true)
     expect(oldHero && storage.files.has(oldHero)).toBe(false)
 
-    await seedTemplates({ db, storage })
+    await seed()
     expect(await lambertHeroKey()).toBe(oldHero)
   })
 })
