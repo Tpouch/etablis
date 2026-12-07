@@ -24,6 +24,11 @@ ones everything depends on: the database schema, the migrations, the route regis
   `"exports": { "./*": "./src/*.ts" }`, and consumers import `@etabli/shared/<file>`. Adding or
   changing a contract touches one file, never a shared `index.ts`. The package ships TypeScript
   source: both apps compile it themselves, so there is no build step to keep in sync.
+- **Bundler module resolution everywhere.** Every package uses `module: "ESNext"` and
+  `moduleResolution: "Bundler"` from `tsconfig.base.json`, so imports stay extensionless across the
+  repo. The web app is bundled by Next.js. The API is bundled too, with `tsdown`, which inlines
+  `@etabli/shared` (`noExternal: /^@etabli\//`) and leaves the other dependencies external. In
+  development the API runs from source with `tsx`.
 - **Shared local services.** `infra/docker-compose.dev.yml` uses the fixed project name `etabli`,
   so every worktree reuses the same Postgres and Mailpit instead of competing for their ports.
 
@@ -33,5 +38,5 @@ ones everything depends on: the database schema, the migrations, the route regis
   rebasing and running `pnpm install`.
 - A schema change after Wave 0 goes back to the coordinator, who adds a migration between waves.
 - Importing `@etabli/shared/<file>` resolves to `.ts` source, so every consumer needs a TypeScript
-  aware toolchain (Next.js, Vitest, `tsc`). The API build has to account for it when it emits
-  JavaScript for production.
+  aware toolchain (Next.js, Vitest, `tsx`) or a bundler. Plain `tsc` output cannot run in Node,
+  because the emitted imports have no file extension: production code always goes through a bundle.
