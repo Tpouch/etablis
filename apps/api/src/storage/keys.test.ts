@@ -1,6 +1,7 @@
+import { PUBLIC_FILES_PATH } from '@etabli/shared/files'
 import { describe, expect, it } from 'vitest'
 import { InvalidStorageKeyError } from '../adapters/local-disk-storage'
-import { hashedName, orgPrefix, PUBLIC_FILES_PATH, privateKey, publicKey, publicUrl } from './keys'
+import { hashedName, orgPrefix, privateKey, publicKey, publicUrl } from './keys'
 
 const ORG = '2f0c6a1e-6b55-5d4c-9a43-8d1f7f0e3b21'
 

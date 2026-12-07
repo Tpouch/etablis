@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto'
+import { publicFileUrl } from '@etabli/shared/files'
 import { assertStorageKey, InvalidStorageKeyError } from '../adapters/local-disk-storage'
-
-/** Where the files module serves public keys; the URL path is the key without `orgs/`. */
-export const PUBLIC_FILES_PATH = '/api/files/public/'
 
 /** The folder holding every file of one organization, `orgs/<orgId>/`. */
 export function orgPrefix(orgId: string): string {
@@ -23,8 +21,9 @@ export function privateKey(orgId: string, ...parts: string[]): string {
 export function publicUrl(key: string): string {
   assertStorageKey(key)
   // `orgs/<orgId>/<area>/...`, as checked just above.
-  if (key.split('/')[2] !== 'public') throw new InvalidStorageKeyError(key)
-  return PUBLIC_FILES_PATH + key.slice('orgs/'.length)
+  const [, orgId, area, ...path] = key.split('/')
+  if (orgId === undefined || area !== 'public') throw new InvalidStorageKeyError(key)
+  return publicFileUrl(orgId, path.join('/'))
 }
 
 /**
