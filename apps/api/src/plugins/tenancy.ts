@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import { member, organization } from '../db/schema'
+import { recordDemoActivity } from '../demo/activity'
 
 /** The organization a workspace request acts on, set by `requireActiveOrg`. */
 export interface ActiveOrganization {
@@ -136,7 +137,12 @@ const tenancy: FastifyPluginCallback = (app, _options, done) => {
   app.addHook('preHandler', async (request, reply) => {
     const route = request.routeOptions.url
     if (route === undefined || !isUnder(route, WORKSPACE_PREFIX)) return undefined
-    return requireActiveOrg(request, reply)
+    await requireActiveOrg(request, reply)
+    if (reply.sent) return reply
+    const { demoInstanceId } = getOrg(request)
+    // A demo used in the workspace is neither left nor idle.
+    if (demoInstanceId) await recordDemoActivity(request.server.deps, demoInstanceId)
+    return undefined
   })
   done()
 }

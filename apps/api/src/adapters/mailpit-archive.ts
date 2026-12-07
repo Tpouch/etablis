@@ -6,6 +6,11 @@ import type { MailArchive } from '../deps'
 // search query into a wider one, and `deleteByTag` would then wipe other mails.
 const TAG = /^[a-z0-9-]+$/i
 const SNIPPET_LENGTH = 250
+// The newest mails of one tag that `list` returns. Mailpit's default is 50; a demo sends two mails
+// per quote request, and the public form allows 5 requests per 10 minutes per address.
+const LIST_LIMIT = 200
+// A request to a stuck Mailpit fails instead of holding a demo route or the sweeper.
+const TIMEOUT_MS = 5000
 
 // Mailpit dates are RFC 3339 with up to nanoseconds and any offset: normalized to ISO in UTC.
 const date = z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString())
@@ -34,7 +39,7 @@ export class MailpitArchive implements MailArchive {
   ) {}
 
   async list(tag: string): Promise<DemoMailSummary[]> {
-    const response = await this.request('GET', searchPath(tag))
+    const response = await this.request('GET', searchPath(tag, LIST_LIMIT))
     const { messages } = searchSchema.parse(await response.json())
     return messages
       .filter((message) => message.Tags?.includes(tag))
@@ -75,7 +80,10 @@ export class MailpitArchive implements MailArchive {
     path: string,
     accepted: number[] = [],
   ): Promise<Response> {
-    const response = await this.fetchFn(`${this.apiUrl}${path}`, { method })
+    const response = await this.fetchFn(`${this.apiUrl}${path}`, {
+      method,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
     if (!response.ok && !accepted.includes(response.status)) {
       throw new Error(`Mailpit ${method} ${path} failed with status ${String(response.status)}`)
     }
@@ -87,8 +95,9 @@ function assertTag(tag: string): void {
   if (!TAG.test(tag)) throw new Error(`Invalid Mailpit tag: ${JSON.stringify(tag)}`)
 }
 
-function searchPath(tag: string): string {
+function searchPath(tag: string, limit?: number): string {
   assertTag(tag)
   const params = new URLSearchParams({ query: `tag:${tag}` })
+  if (limit !== undefined) params.set('limit', String(limit))
   return `/api/v1/search?${params.toString()}`
 }
