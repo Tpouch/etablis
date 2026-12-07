@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_PHOTO_BYTES,
   MAX_QUOTE_PHOTOS,
+  PHOTO_MIME_TYPES,
   type QuoteRequestCreate,
   quoteBudgetStepSchema,
   quoteConsentStepSchema,
@@ -141,5 +142,9 @@ describe('photo limits', () => {
   it('allows 5 photos of 8 MB', () => {
     expect(MAX_QUOTE_PHOTOS).toBe(5)
     expect(MAX_PHOTO_BYTES).toBe(8 * 1024 * 1024)
+  })
+
+  it('accepts JPEG, PNG and WebP only', () => {
+    expect(PHOTO_MIME_TYPES).toEqual(['image/jpeg', 'image/png', 'image/webp'])
   })
 })

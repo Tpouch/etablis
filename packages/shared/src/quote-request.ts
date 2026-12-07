@@ -5,6 +5,9 @@ import { emailSchema, phoneSchema, textField } from './fields'
 
 export const MAX_QUOTE_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+/** The only photo formats a quote request accepts. */
+export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export type PhotoMimeType = (typeof PHOTO_MIME_TYPES)[number]
 
 const CHOOSE_WORK_TYPE = 'Choisissez un type de travaux.'
 

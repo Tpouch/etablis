@@ -19,6 +19,7 @@ The owner approves these three, because they are used unmodified and linked dyna
 | `lightningcss`         | MPL-2.0           | Tailwind CSS v4                            |
 | `@img/sharp-libvips-*` | LGPL-3.0-or-later | `sharp` (API runtime; optional in Next.js) |
 | `caniuse-lite`         | CC-BY-4.0         | Next.js and browser tooling (data only)    |
+| `axe-core`             | MPL-2.0           | `vitest-axe` (web tests, dev only)         |
 
 ## Consequences
 
