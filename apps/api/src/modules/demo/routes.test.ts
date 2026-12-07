@@ -138,6 +138,35 @@ describe('demo routes', () => {
       expect(await db.$count(demoInstance)).toBe(3)
     })
 
+    it('answers 503 once the running demos reach the cap', async () => {
+      const env = { ...testEnv(), DEMO_MAX_LIVE_INSTANCES: 2 }
+      const { app, start } = await setup({ env })
+      const first = await start()
+      await start()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/demo/instances',
+        headers: { origin: env.PUBLIC_ORIGIN },
+      })
+
+      expect(response.statusCode).toBe(503)
+      expect(response.json()).toEqual({
+        error: 'demo_capacity',
+        message: 'Trop de démos sont en cours. Réessayez dans quelques minutes.',
+      })
+      expect(await db.$count(demoInstance)).toBe(2)
+      // A visitor already in a demo can start over: theirs ends first.
+      // (From another address: this one has spent its 3 starts.)
+      const again = await app.inject({
+        method: 'POST',
+        url: '/api/demo/instances',
+        headers: { origin: env.PUBLIC_ORIGIN, cookie: first.cookie },
+        remoteAddress: '192.0.2.10',
+      })
+      expect(again.statusCode).toBe(201)
+    })
+
     it('counts the addresses of one IPv6 /64 network together', async () => {
       const { app, deps } = await setup()
       const startFrom = (remoteAddress: string) =>

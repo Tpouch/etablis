@@ -68,13 +68,22 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
     '/demo/instances',
     {
       config: { rateLimit: { max: 3, timeWindow: '1 hour', ipv6Subnet: IPV6_SUBNET } },
-      schema: { response: { 201: demoInstanceCreatedSchema } },
+      schema: { response: { 201: demoInstanceCreatedSchema, 503: apiErrorSchema } },
     },
     async (request, reply) => {
       // A visitor starting over leaves their previous demo: it would only wait for its sweep.
       const session = await deps.auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
       const previous = session && (await runningInstanceOf(session.user.id))
       if (previous) await endAndPurge(previous.id, request.log)
+
+      // A soft cap: two concurrent starts may both pass it, which is fine for a bound on load.
+      const running = await db.$count(demoInstance, isNull(demoInstance.endedAt))
+      if (running >= deps.env.DEMO_MAX_LIVE_INSTANCES) {
+        return reply.code(503).send({
+          error: 'demo_capacity',
+          message: 'Trop de démos sont en cours. Réessayez dans quelques minutes.',
+        })
+      }
 
       const created = await createInstance(deps)
       let setCookie: string[]
