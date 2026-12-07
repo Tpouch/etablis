@@ -6,7 +6,10 @@ import { NBSP } from './labels'
  * French mobile or landline number, national (`06 12 34 56 78`) or international (`+33 6…`).
  * Separators are a space, a non-breaking space, a dot or a hyphen; never a line break or a tab.
  */
-export const PHONE_PATTERN = /^(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}$/
+export const PHONE_PATTERN_SOURCE = String.raw`(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}`
+
+/** A whole value that is a phone number; `PHONE_PATTERN_SOURCE` finds one inside text. */
+export const PHONE_PATTERN = new RegExp(`^${PHONE_PATTERN_SOURCE}$`)
 
 const REQUIRED = 'Ce champ est obligatoire.'
 
