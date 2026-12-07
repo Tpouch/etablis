@@ -2,10 +2,20 @@ import { z } from 'zod'
 
 import { accentSchema, photoRoleSchema, serviceAreaBandSchema } from './enums'
 import { emailSchema, phoneSchema, textField } from './fields'
+import { publicFileUrlSchema } from './files'
+import type { PhotoMimeType } from './quote-request'
 
 export const MAX_SERVICES = 12
 export const MAX_SERVICE_BULLETS = 6
 export const MAX_SERVICE_AREA_COMMUNES = 60
+/**
+ * The only logo formats: no JPEG, since a logo needs transparency, and never SVG, which can carry
+ * scripts.
+ */
+export const LOGO_MIME_TYPES = [
+  'image/png',
+  'image/webp',
+] as const satisfies readonly PhotoMimeType[]
 
 export const serviceAreaSchema = z.object({
   communes: z
@@ -84,19 +94,19 @@ export type ServicesUpdate = z.infer<typeof servicesUpdateSchema>
  */
 export const siteEditSchema = z.object({
   settings: siteSettingsUpdateSchema.extend({
-    logoUrl: z.string().nullable(),
-    heroPhotoUrl: z.string().nullable(),
+    logoUrl: publicFileUrlSchema.nullable(),
+    heroPhotoUrl: publicFileUrlSchema.nullable(),
   }),
   services: z.array(
-    serviceFieldsSchema.extend({ id: z.string(), photoUrl: z.string().nullable() }),
+    serviceFieldsSchema.extend({ id: z.string(), photoUrl: publicFileUrlSchema.nullable() }),
   ),
 })
 export type SiteEdit = z.infer<typeof siteEditSchema>
 
-export const siteLogoSchema = z.object({ logoUrl: z.string() })
+export const siteLogoSchema = z.object({ logoUrl: publicFileUrlSchema })
 export type SiteLogo = z.infer<typeof siteLogoSchema>
 
-export const siteHeroPhotoSchema = z.object({ heroPhotoUrl: z.string() })
+export const siteHeroPhotoSchema = z.object({ heroPhotoUrl: publicFileUrlSchema })
 export type SiteHeroPhoto = z.infer<typeof siteHeroPhotoSchema>
 
 /** Public view of a showcase site: visible services and published projects only, in order. */
@@ -117,8 +127,8 @@ export const siteViewSchema = z.object({
     email: z.string(),
     address: z.string(),
     accent: accentSchema,
-    logoUrl: z.string().nullable(),
-    heroPhotoUrl: z.string().nullable(),
+    logoUrl: publicFileUrlSchema.nullable(),
+    heroPhotoUrl: publicFileUrlSchema.nullable(),
     serviceArea: serviceAreaSchema,
   }),
   services: z.array(
@@ -127,7 +137,7 @@ export const siteViewSchema = z.object({
       title: z.string(),
       description: z.string(),
       bullets: z.array(z.string()),
-      photoUrl: z.string().nullable(),
+      photoUrl: publicFileUrlSchema.nullable(),
     }),
   ),
   projects: z.array(
@@ -138,7 +148,7 @@ export const siteViewSchema = z.object({
       city: z.string(),
       year: z.int(),
       description: z.string(),
-      photos: z.array(z.object({ url: z.string(), role: photoRoleSchema.nullable() })),
+      photos: z.array(z.object({ url: publicFileUrlSchema, role: photoRoleSchema.nullable() })),
     }),
   ),
 })

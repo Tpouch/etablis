@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { photoRoleSchema } from './enums'
 import { textField } from './fields'
+import { publicFileUrlSchema } from './files'
 
 const INVALID_YEAR = 'Indiquez une année valide, par exemple 2025.'
 
@@ -36,7 +37,7 @@ export const projectSchema = projectCreateSchema.extend({
   photos: z.array(
     z.object({
       id: z.string(),
-      url: z.string(),
+      url: publicFileUrlSchema,
       role: photoRoleSchema.nullable(),
     }),
   ),

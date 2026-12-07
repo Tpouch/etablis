@@ -1,0 +1,371 @@
+{
+  "slug": "morel-paysage",
+  "name": "Morel Paysage",
+  "shortName": "Morel",
+  "trade": "Paysagiste",
+  "city": "Chambéry",
+  "settings": {
+    "tagline": "Paysagiste à Chambéry depuis 2012.",
+    "description": "Création et entretien de jardins, terrasses en bois, murets en pierre sèche et arrosage raisonné.",
+    "phone": "04 65 71 56 78",
+    "email": "contact@morel.example",
+    "address": "8 chemin des Vignes, 73000 Chambéry",
+    "accent": "sapin",
+    "heroPhoto": "morel-jardin.jpg",
+    "serviceArea": {
+      "communes": [
+        {
+          "name": "Chambéry",
+          "band": "lt15"
+        },
+        {
+          "name": "La Motte-Servolex",
+          "band": "lt15"
+        },
+        {
+          "name": "Barberaz",
+          "band": "lt15"
+        },
+        {
+          "name": "Cognin",
+          "band": "lt15"
+        },
+        {
+          "name": "Challes-les-Eaux",
+          "band": "lt15"
+        },
+        {
+          "name": "Saint-Alban-Leysse",
+          "band": "lt15"
+        },
+        {
+          "name": "Aix-les-Bains",
+          "band": "15to30"
+        },
+        {
+          "name": "Le Bourget-du-Lac",
+          "band": "15to30"
+        },
+        {
+          "name": "Montmélian",
+          "band": "15to30"
+        },
+        {
+          "name": "Novalaise",
+          "band": "15to30"
+        },
+        {
+          "name": "Saint-Pierre-d'Albigny",
+          "band": "15to30"
+        }
+      ]
+    }
+  },
+  "services": [
+    {
+      "key": "jardins",
+      "title": "Création de jardins",
+      "description": "Plans, plantations et massifs adaptés au sol et à l'exposition, du jardin de ville au terrain en pente.",
+      "bullets": [
+        "Plan et palette végétale",
+        "Plantes de pépinières savoyardes",
+        "Garantie de reprise un an"
+      ],
+      "photo": "morel-rocaille.jpg",
+      "visible": true
+    },
+    {
+      "key": "terrasses",
+      "title": "Terrasses en bois",
+      "description": "Terrasses en mélèze, douglas ou pin traité, sur plots ou sur lambourdes, avec jardinières assorties.",
+      "bullets": [
+        "Bois classe 3 et 4",
+        "Structure ventilée et réglable",
+        "Finition huilée ou brute"
+      ],
+      "photo": "morel-terrasse.jpg",
+      "visible": true
+    },
+    {
+      "key": "murets",
+      "title": "Murets en pierre sèche",
+      "description": "Murets, restanques et escaliers en pierre locale, montés sans mortier pour laisser vivre le sol.",
+      "bullets": [
+        "Pierre calcaire de Savoie",
+        "Soutènement jusqu'à 1,20 m",
+        "Abri pour la petite faune"
+      ],
+      "photo": "morel-muret.jpg",
+      "visible": true
+    },
+    {
+      "key": "entretien",
+      "title": "Entretien et arrosage",
+      "description": "Tonte, taille de haies et arrosage goutte à goutte programmé pour consommer moins d'eau.",
+      "bullets": [
+        "Contrat à la saison ou à l'année",
+        "Goutte-à-goutte et récupération d'eau",
+        "Déchets verts évacués"
+      ],
+      "photo": "zone-lac.jpg",
+      "visible": true
+    }
+  ],
+  "projects": [
+    {
+      "key": "terrasse-chambery",
+      "title": "Terrasse en mélèze et jardinières",
+      "category": "Terrasse",
+      "city": "Chambéry",
+      "year": 2026,
+      "description": "Terrasse de 30 m² sur lambourdes, bancs et jardinières dans le même bois.",
+      "published": true,
+      "photos": [
+        {
+          "file": "morel-terrasse.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "rocaille-challes",
+      "title": "Jardin de rocaille en pente",
+      "category": "Jardin",
+      "city": "Challes-les-Eaux",
+      "year": 2025,
+      "description": "Talus repris en rocaille, vivaces de terrain sec et allée en gravier.",
+      "published": true,
+      "photos": [
+        {
+          "file": "morel-rocaille.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "muret-motte",
+      "title": "Muret en pierre sèche",
+      "category": "Pierre sèche",
+      "city": "La Motte-Servolex",
+      "year": 2025,
+      "description": "Muret de soutènement de 12 m monté en pierre calcaire, sans mortier.",
+      "published": true,
+      "photos": [
+        {
+          "file": "morel-muret.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "allee-aix",
+      "title": "Allée en pas japonais",
+      "category": "Allée",
+      "city": "Aix-les-Bains",
+      "year": 2024,
+      "description": "Allée en dalles de pierre bordée de fougères et de liriopes, à l'ombre des arbres.",
+      "published": true,
+      "photos": [
+        {
+          "file": "morel-allee.jpg",
+          "role": null
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "sequence": 64,
+      "serviceKey": "terrasses",
+      "workType": "Terrasses en bois",
+      "description": "Terrasse en bois d'environ 25 m² devant le séjour, terrain légèrement en pente vers le jardin.",
+      "commune": "Chambéry (73000)",
+      "budget": "5k_10k",
+      "timeframe": "within_3_months",
+      "timeframeDepends": false,
+      "name": "Camille Dubois",
+      "email": "camille.dubois@mail.example",
+      "phone": "06 39 98 15 62",
+      "contactPreference": "phone",
+      "receivedAt": "2026-12-07T07:15:00.000Z",
+      "readAt": null,
+      "history": [],
+      "notes": [],
+      "photos": []
+    },
+    {
+      "sequence": 63,
+      "serviceKey": "jardins",
+      "workType": "Création de jardins",
+      "description": "Jardin de 400 m² à créer après construction, terre à reprendre et haie à planter côté route.",
+      "commune": "La Motte-Servolex (73290)",
+      "budget": "gt_10k",
+      "timeframe": "no_date",
+      "timeframeDepends": true,
+      "name": "Antoine Lefèvre",
+      "email": "antoine.lefevre@mail.example",
+      "phone": "06 39 98 29 07",
+      "contactPreference": "email",
+      "receivedAt": "2026-12-05T15:50:00.000Z",
+      "readAt": null,
+      "history": [],
+      "notes": [],
+      "photos": []
+    },
+    {
+      "sequence": 62,
+      "serviceKey": "murets",
+      "workType": "Murets en pierre sèche",
+      "description": "Muret de soutènement de 8 m le long de l'allée, les pierres de l'ancien mur sont sur place.",
+      "commune": "Barberaz (73000)",
+      "budget": "2k_5k",
+      "timeframe": "within_month",
+      "timeframeDepends": false,
+      "name": "Julie Garnier",
+      "email": "julie.garnier@mail.example",
+      "phone": "06 39 98 36 48",
+      "contactPreference": "any",
+      "receivedAt": "2026-12-03T10:30:00.000Z",
+      "readAt": "2026-12-03T11:10:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-12-03T15:30:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Passer voir les pierres avant de chiffrer.",
+          "at": "2026-12-03T15:30:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 61,
+      "serviceKey": "entretien",
+      "workType": "Entretien et arrosage",
+      "description": "Entretien à l'année d'un jardin de 600 m² et pose d'un arrosage goutte à goutte pour les massifs.",
+      "commune": "Aix-les-Bains (73100)",
+      "budget": "2k_5k",
+      "timeframe": "asap",
+      "timeframeDepends": false,
+      "name": "Nicolas Faure",
+      "email": "nicolas.faure@mail.example",
+      "phone": "06 39 98 52 71",
+      "contactPreference": "email",
+      "receivedAt": "2026-11-27T09:20:00.000Z",
+      "readAt": "2026-11-27T10:50:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-27T15:20:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-11-29T12:20:00.000Z"
+        }
+      ],
+      "notes": [],
+      "photos": []
+    },
+    {
+      "sequence": 60,
+      "serviceKey": "jardins",
+      "workType": "Création de jardins",
+      "description": "Massifs de vivaces et de graminées autour de la maison, avec un paillage minéral facile à entretenir.",
+      "commune": "Challes-les-Eaux (73190)",
+      "budget": "2k_5k",
+      "timeframe": "within_3_months",
+      "timeframeDepends": false,
+      "name": "Manon Chevalier",
+      "email": "manon.chevalier@mail.example",
+      "phone": "06 39 98 64 33",
+      "contactPreference": "phone",
+      "receivedAt": "2026-11-19T11:00:00.000Z",
+      "readAt": "2026-11-19T11:25:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-19T15:00:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-11-22T11:00:00.000Z"
+        },
+        {
+          "status": "won",
+          "at": "2026-11-24T13:00:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Plantation calée début mars, après les gelées.",
+          "at": "2026-11-24T13:00:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 59,
+      "serviceKey": "terrasses",
+      "workType": "Terrasses en bois",
+      "description": "Terrasse suspendue sur pilotis au-dessus d'un talus, environ 18 m², avec garde-corps.",
+      "commune": "Cognin (73160)",
+      "budget": "gt_10k",
+      "timeframe": "no_date",
+      "timeframeDepends": false,
+      "name": "Pierre Gauthier",
+      "email": "pierre.gauthier@mail.example",
+      "phone": "06 39 98 77 19",
+      "contactPreference": "any",
+      "receivedAt": "2026-11-11T14:40:00.000Z",
+      "readAt": "2026-11-11T15:40:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-11T17:40:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-11-15T14:40:00.000Z"
+        },
+        {
+          "status": "lost",
+          "at": "2026-11-20T14:40:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Projet reporté à 2028, à relancer au printemps.",
+          "at": "2026-11-20T14:40:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 58,
+      "serviceKey": null,
+      "workType": "Autre projet",
+      "description": "Abattage d'un vieux cerisier et dessouchage, accès possible par le portail latéral.",
+      "commune": "Le Bourget-du-Lac (73370)",
+      "budget": "lt_2k",
+      "timeframe": "asap",
+      "timeframeDepends": false,
+      "name": "Inès Roussel",
+      "email": "ines.roussel@mail.example",
+      "phone": "06 39 98 90 58",
+      "contactPreference": "phone",
+      "receivedAt": "2026-11-06T08:00:00.000Z",
+      "readAt": "2026-11-06T10:00:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-07T08:00:00.000Z"
+        }
+      ],
+      "notes": [],
+      "photos": []
+    }
+  ]
+}

@@ -5,6 +5,22 @@ import { emailSchema, phoneSchema, textField } from './fields'
 
 export const MAX_QUOTE_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+/** The only photo formats a quote request accepts. */
+export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export type PhotoMimeType = (typeof PHOTO_MIME_TYPES)[number]
+
+const FORMAT_NAMES: Record<PhotoMimeType, string> = {
+  'image/jpeg': 'JPG',
+  'image/png': 'PNG',
+  'image/webp': 'WebP',
+}
+
+/** `JPG, PNG ou WebP`: a list of accepted formats, as the forms and the error messages name it. */
+export function formatNames(types: readonly PhotoMimeType[]): string {
+  return new Intl.ListFormat('fr', { type: 'disjunction' }).format(
+    types.map((type) => FORMAT_NAMES[type]),
+  )
+}
 
 const CHOOSE_WORK_TYPE = 'Choisissez un type de travaux.'
 

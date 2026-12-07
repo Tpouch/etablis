@@ -25,6 +25,7 @@ blob-report/
 .env
 .env.*
 !.env.example
+!infra/.env.prod.example
 
 # Local uploads and data
 uploads/

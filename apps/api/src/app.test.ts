@@ -23,7 +23,7 @@ function multipart(parts: Part[]): string {
 }
 
 async function createUploadApp() {
-  const { app } = await createTestApp()
+  const { app, deps } = await createTestApp()
   app.post('/api/test/upload', async (request) => {
     const fields: { name: string; truncated: boolean }[] = []
     for await (const part of request.parts()) {
@@ -36,7 +36,10 @@ async function createUploadApp() {
     app.inject({
       method: 'POST',
       url: '/api/test/upload',
-      headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` },
+      headers: {
+        origin: deps.env.PUBLIC_ORIGIN,
+        'content-type': `multipart/form-data; boundary=${BOUNDARY}`,
+      },
       payload: multipart(parts),
     })
 }
@@ -107,9 +110,38 @@ describe('buildApp', () => {
     const response = await app.inject({ method: 'GET', url: '/api/test/page?page=0' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json()).toMatchObject({
+    expect(response.json()).toEqual({
       error: 'invalid_request',
-      issues: [expect.objectContaining({ instancePath: '/page' })],
+      issues: [{ path: ['page'], message: expect.any(String) as string }],
+    })
+  })
+
+  it('gives the path of each rejected field, from the root of the body', async () => {
+    const { app, deps } = await createTestApp()
+    const body = z.object({
+      services: z.array(z.object({ title: z.string().min(2, 'Trop court.') })),
+    })
+    app
+      .withTypeProvider<ZodTypeProvider>()
+      .post('/api/test/services', { schema: { body } }, () => ({ ok: true }))
+    const post = (payload: unknown) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/test/services',
+        headers: { origin: deps.env.PUBLIC_ORIGIN, 'content-type': 'application/json' },
+        payload: JSON.stringify(payload),
+      })
+
+    const field = await post({ services: [{ title: 'Cuisines' }, { title: 'x' }] })
+    const whole = await post(['not', 'an', 'object'])
+
+    expect(field.json()).toEqual({
+      error: 'invalid_request',
+      issues: [{ path: ['services', '1', 'title'], message: 'Trop court.' }],
+    })
+    expect(whole.json()).toEqual({
+      error: 'invalid_request',
+      issues: [{ path: [], message: expect.any(String) as string }],
     })
   })
 
@@ -126,18 +158,32 @@ describe('buildApp', () => {
   })
 
   it('names client errors raised by Fastify after their status', async () => {
-    const { app } = await createTestApp()
+    const { app, deps } = await createTestApp()
     app.post('/api/test/echo', (request) => request.body)
 
     const response = await app.inject({
       method: 'POST',
       url: '/api/test/echo',
-      headers: { 'content-type': 'application/x-unknown' },
+      headers: { origin: deps.env.PUBLIC_ORIGIN, 'content-type': 'application/x-unknown' },
       payload: 'x',
     })
 
     expect(response.statusCode).toBe(415)
     expect(response.json()).toMatchObject({ error: 'unsupported_media_type' })
+  })
+
+  it('refuses a state-changing request from another origin', async () => {
+    const { app } = await createTestApp()
+    app.post('/api/app/x', () => ({ ok: true }))
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/app/x',
+      headers: { origin: 'http://menuiserie-lambert.localhost:3000' },
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json()).toEqual({ error: 'bad_origin' })
   })
 
   it('reads the visitor address from a trusted proxy only', async () => {

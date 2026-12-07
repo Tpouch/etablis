@@ -1,0 +1,17 @@
+# The Dockerfiles copy named paths only; this keeps secrets, local state and build
+# output out of the build context anyway.
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/var
+**/*.log
+**/*.tsbuildinfo
+.git
+.github
+.claude
+docs
+e2e
+infra

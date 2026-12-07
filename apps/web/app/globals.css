@@ -1,1 +1,190 @@
 @import 'tailwindcss';
+
+/*
+ * "Atelier brut" design tokens (redesign doc §5, Figma file zyRLJ86We1tazpKtkk3LSj).
+ * The default palette, radii and shadows are dropped so that only these values exist.
+ */
+@theme {
+  --color-*: initial;
+
+  --color-canvas: #eeefec;
+  --color-surface: #f7f8f6;
+  --color-elevated: #ffffff;
+  --color-sunken: #dcdeda;
+  --color-inverse: #16181a;
+  --color-inverse-soft: #2a2d2f;
+
+  --color-text: #16181a;
+  --color-text-secondary: #4a4f53;
+  --color-text-tertiary: #5f6469;
+  --color-text-inverse: #f7f8f6;
+  --color-text-inverse-muted: #a9aeb2;
+
+  /* Dividers only: 1.5:1 on white, too faint to mark a field. */
+  --color-border-subtle: #d3d6d2;
+  /* Edges of inputs, selects and choice tiles (WCAG 1.4.11): 3.48:1 on white, 3.01:1 on canvas. */
+  --color-border-control: #868b84;
+  --color-border-strong: #16181a;
+  --color-focus: #16181a;
+
+  --color-on-brand: #ffffff;
+  --color-error: #9a3a2c;
+  --color-success: #2f6b3f;
+  --color-scrim: rgb(22 24 26 / 0.56);
+
+  /* Request statuses (Figma 5:100): functional colours, workspace only. */
+  --color-status-new-fg: #2f5f8a;
+  --color-status-new-bg: #dce7f1;
+  --color-status-in-progress-fg: #7a500a;
+  --color-status-in-progress-bg: #f5e6c8;
+  --color-status-quote-sent-fg: #5b4b8a;
+  --color-status-quote-sent-bg: #e5e0f2;
+  --color-status-won-fg: #2f6b3f;
+  --color-status-won-bg: #dcebdd;
+  --color-status-lost-fg: #9a3a2c;
+  --color-status-lost-bg: #f3dcd7;
+
+  /* Sharp corners everywhere. `rounded-full` stays available, for avatars only. */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+
+  /* No shadows on public pages. The workspace keeps one, for floating menus (Figma Shadow/Float). */
+  --shadow-*: initial;
+  --shadow-float: 0 12px 32px -8px rgb(22 24 26 / 0.14);
+}
+
+/*
+ * `inline` so that utilities read these variables where they are used: `--brand` is set on the
+ * showcase layout, below :root, and next/font declares its variables on <html>.
+ */
+@theme inline {
+  --color-brand: var(--brand, #2747d6);
+  --color-brand-strong: color-mix(in oklab, var(--brand, #2747d6), #000 18%);
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/*
+ * Type scale (redesign doc §5.2). Each utility carries its family, so a heading never ends up in
+ * the wrong face. Display sizes are fluid between the 390 px and 1440 px frames.
+ */
+@utility text-display-hero {
+  font-family: var(--font-display);
+  font-size: clamp(7rem, 2.64rem + 17.9vw, 18.75rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+@utility text-display-l {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 2.1rem + 2.67vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+@utility text-display-m {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 2.13rem + 1.52vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+@utility text-heading-l {
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+@utility text-heading-m {
+  font-family: var(--font-sans);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
+}
+
+@utility text-heading-s {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.005em;
+}
+
+@utility text-body-l {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+@utility text-body-m {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+}
+
+@utility text-body-s {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+@utility text-label-m {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+@utility text-label-s {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-text antialiased;
+  }
+
+  /*
+   * Two tones, so focus shows on any background: a light band fills the 2 px offset and the
+   * graphite outline sits around it. On a photo or a dark section, the light band carries it.
+   */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+    box-shadow: 0 0 0 2px var(--color-elevated);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

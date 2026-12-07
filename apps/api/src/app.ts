@@ -12,6 +12,7 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from '@fastify/type-provider-zod'
+import type { ApiIssue } from '@etabli/shared/errors'
 import { MAX_PHOTO_BYTES, MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -59,7 +60,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.setErrorHandler((error, request, reply) => {
     if (hasZodFastifySchemaValidationErrors(error)) {
-      return reply.code(400).send({ error: 'invalid_request', issues: error.validation })
+      const issues: ApiIssue[] = error.validation.map(({ instancePath, message }) => ({
+        // `/services/0/title`, as built by the Zod type provider; `/` for the part as a whole.
+        path: instancePath.split('/').filter((segment) => segment !== ''),
+        message: message ?? 'Invalid value',
+      }))
+      return reply.code(400).send({ error: 'invalid_request', issues })
     }
     const status = statusCodeOf(error)
     if (status >= 500) {

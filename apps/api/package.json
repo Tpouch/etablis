@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "build": "node build.mjs",
     "start": "tsx src/server.ts",
     "lint": "eslint .",
     "typecheck": "tsc",
@@ -12,13 +13,16 @@
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "db:generate": "drizzle-kit generate",
     "auth:generate": "pnpm dlx auth@1.7.30 generate --config auth.config.ts --output src/db/schema/auth.ts --yes && prettier --write src/db/schema/auth.ts",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate-cli.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate-cli.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env seed/run.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "better-auth": "^1.7.30",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2"
   },
@@ -31,11 +35,14 @@
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
     "@fastify/type-provider-zod": "^1.0.4",
-    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "fastify-plugin": "^6.0.1",
+    "file-type": "^22.3.0",
     "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   }
 }

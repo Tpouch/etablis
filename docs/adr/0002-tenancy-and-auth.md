@@ -31,6 +31,16 @@ can set first-party session cookies.
   organization removes all of its business rows, which is how a demo instance is destroyed.
 - **A resource of another organization answers 404**, never 403, so the API does not reveal that
   an identifier exists elsewhere.
+- **Every write must come from the web origin.** A request whose method is not GET, HEAD or
+  OPTIONS is refused with 403 `bad_origin` unless its `Origin` header is exactly `PUBLIC_ORIGIN`.
+  `SameSite=Lax` does not cover this: showcase sites live on subdomains, which are same-site, so
+  their pages could otherwise post to the API with the owner's cookie. Two prefixes are exempt:
+  `/api/public`, where the quote form posts from the showcase subdomains, and `/api/auth`, where
+  Better Auth checks the origin itself. A server-side caller must send the header too: the web
+  server relays the `Origin` of the visitor's request, refuses the write itself when that is not
+  `PUBLIC_ORIGIN`, and never sets one of its own. It applies that rule to every write, the two
+  exempt prefixes included: a showcase page posts to `/api/public` from the browser, not through
+  the web server.
 - **Files follow the same boundary.** Storage keys start with `orgs/<organizationId>/`, so a demo
   instance is wiped with one prefix delete, and only keys under `orgs/<id>/public/` are served
   without a session.
