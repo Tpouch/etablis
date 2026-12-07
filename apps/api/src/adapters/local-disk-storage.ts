@@ -65,14 +65,12 @@ export class LocalDiskStorage implements Storage {
   }
 
   private keyPath(key: string): string {
-    if (!KEY.test(key) || key.includes('..') || key.endsWith(MIME_SUFFIX)) {
-      throw new InvalidStorageKeyError(key)
-    }
+    assertStorageKey(key)
     return this.inRoot(key)
   }
 
   private prefixPath(prefix: string): string {
-    if (!PREFIX.test(prefix) || prefix.includes('..')) throw new InvalidStorageKeyError(prefix)
+    assertStoragePrefix(prefix)
     return this.inRoot(prefix)
   }
 
@@ -82,6 +80,18 @@ export class LocalDiskStorage implements Storage {
     if (!path.startsWith(this.root + sep)) throw new InvalidStorageKeyError(relative)
     return path
   }
+}
+
+/** Throws unless `key` names one file under an organization's public or private area. */
+export function assertStorageKey(key: string): void {
+  if (!KEY.test(key) || key.includes('..') || key.endsWith(MIME_SUFFIX)) {
+    throw new InvalidStorageKeyError(key)
+  }
+}
+
+/** Throws unless `prefix` is a folder of one organization, such as `orgs/<id>/`. */
+export function assertStoragePrefix(prefix: string): void {
+  if (!PREFIX.test(prefix) || prefix.includes('..')) throw new InvalidStorageKeyError(prefix)
 }
 
 function isNotFound(error: unknown): boolean {
