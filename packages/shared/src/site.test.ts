@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { publicFileUrl } from './files'
+
 import {
   type OrganizationProfile,
   type ServicesUpdate,
@@ -42,7 +44,7 @@ const settings: SiteSettingsUpdate = { ...siteSettings, profile }
 const view: SiteView = {
   organization: { slug: 'menuiserie-lambert', ...profile },
   acceptsRequests: false,
-  settings: { ...siteSettings, logoUrl: null, heroPhotoUrl: '/api/files/public/hero.webp' },
+  settings: { ...siteSettings, logoUrl: null, heroPhotoUrl: publicFileUrl('org-1', 'hero.webp') },
   services: [
     {
       id: 'svc-1',
@@ -61,9 +63,9 @@ const view: SiteView = {
       year: 2025,
       description: 'Rénovation complète.',
       photos: [
-        { url: '/api/files/public/before.webp', role: 'before' },
-        { url: '/api/files/public/after.webp', role: 'after' },
-        { url: '/api/files/public/detail.webp', role: null },
+        { url: publicFileUrl('org-1', 'before.webp'), role: 'before' },
+        { url: publicFileUrl('org-1', 'after.webp'), role: 'after' },
+        { url: publicFileUrl('org-1', 'detail.webp'), role: null },
       ],
     },
   ],
@@ -197,7 +199,7 @@ describe('servicesUpdateSchema', () => {
 describe('siteEditSchema', () => {
   it('returns the editable settings and every service', () => {
     const edit = {
-      settings: { ...settings, logoUrl: null, heroPhotoUrl: '/api/files/public/hero.webp' },
+      settings: { ...settings, logoUrl: null, heroPhotoUrl: publicFileUrl('org-1', 'hero.webp') },
       services: [{ ...service('Cuisines'), id: 'svc-1', visible: false, photoUrl: null }],
     }
     expect(siteEditSchema.parse(edit)).toEqual(edit)
@@ -223,7 +225,7 @@ describe('siteEditSchema', () => {
 
 describe('siteHeroPhotoSchema', () => {
   it('carries the hero photo URL', () => {
-    const hero = { heroPhotoUrl: '/api/files/public/hero.webp' }
+    const hero = { heroPhotoUrl: publicFileUrl('org-1', 'hero.webp') }
     expect(siteHeroPhotoSchema.parse(hero)).toEqual(hero)
     expect(siteHeroPhotoSchema.safeParse({ heroPhotoUrl: null }).success).toBe(false)
   })
@@ -231,6 +233,11 @@ describe('siteHeroPhotoSchema', () => {
 
 describe('siteLogoSchema', () => {
   it('carries the logo URL', () => {
-    expect(siteLogoSchema.parse({ logoUrl: '/logo.webp' })).toEqual({ logoUrl: '/logo.webp' })
+    const logo = { logoUrl: publicFileUrl('org-1', 'logo/logo-0123456789ab.webp') }
+    expect(siteLogoSchema.parse(logo)).toEqual(logo)
+  })
+
+  it('refuses a URL the files module does not serve', () => {
+    expect(siteLogoSchema.safeParse({ logoUrl: '/logo.webp' }).success).toBe(false)
   })
 })
