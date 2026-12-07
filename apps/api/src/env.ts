@@ -17,6 +17,8 @@ const envSchema = z.object({
   WEB_INTERNAL_URL: z.url().default('http://localhost:3000'),
   REVALIDATE_SECRET: secret,
   DEMO_SWEEP_ENABLED: z.stringbool().default(true),
+  // A demo nobody used for this long is destroyed, so idle demos cannot hold the pool of instances.
+  DEMO_IDLE_MINUTES: z.coerce.number().int().min(1).default(120),
   // Addresses of the proxies in front of the API (Fastify `trustProxy`), so rate
   // limits see the visitor's address: comma-separated IPs, CIDRs or proxy-addr
   // names. Dev: the Next server on loopback. Prod: add the Docker network.
