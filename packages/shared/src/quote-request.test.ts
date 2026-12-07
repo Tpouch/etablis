@@ -129,6 +129,21 @@ describe('step schemas', () => {
     const result = quoteContactStepSchema.safeParse({ ...validRequest, name: 'C' })
     expect(result.error?.issues[0]?.message).toBe('Indiquez votre nom.')
   })
+
+  it('keep the name, the commune and the work type on one line', () => {
+    for (const path of ['name', 'commune', 'workType']) {
+      expect(messagesFor({ ...validRequest, [path]: 'Claire\nBcc: x@spam.example' }, path)).toEqual(
+        ['Saisissez ce champ sur une seule ligne.'],
+      )
+    }
+  })
+
+  it('let the description span several lines', () => {
+    const description = 'Dressing sur mesure.\nChambre parentale, environ 3 m.'
+    expect(quoteRequestCreateSchema.parse({ ...validRequest, description }).description).toBe(
+      description,
+    )
+  })
 })
 
 describe('quoteRequestCreatedSchema', () => {

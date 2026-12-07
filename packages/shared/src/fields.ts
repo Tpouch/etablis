@@ -32,6 +32,20 @@ export function textField(
     .max(max, { error: tooLong })
 }
 
+/**
+ * A `textField` that fits on one line: no line break, tab or other control character. Such a
+ * value may end up in a mail header (a subject), where a line break would start a new header.
+ */
+export function singleLineField(
+  min: number,
+  max: number,
+  messages: { tooShort?: string; tooLong?: string } = {},
+) {
+  return textField(min, max, messages).regex(/^\P{Cc}*$/u, {
+    error: 'Saisissez ce champ sur une seule ligne.',
+  })
+}
+
 export const phoneSchema = z
   .string({ error: 'Indiquez un numéro de téléphone.' })
   .trim()
