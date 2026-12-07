@@ -13,7 +13,10 @@
     "lint": "prettier --check . && pnpm -r --parallel lint",
     "format": "prettier --write .",
     "typecheck": "pnpm -r --parallel typecheck",
-    "test": "pnpm -r --parallel test"
+    "test": "pnpm -r --parallel test",
+    "test:e2e": "playwright test",
+    "db:migrate": "pnpm --filter @etabli/api db:migrate",
+    "db:seed": "pnpm --filter @etabli/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
