@@ -120,6 +120,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@etabli/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       next:
         specifier: 16.5.1
         version: 16.5.1(@babel/core@7.29.17)(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
