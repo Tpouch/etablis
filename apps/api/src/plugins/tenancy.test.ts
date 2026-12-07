@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../../test/app'
-import { cookieHeader, insertOrganization } from '../../test/auth'
+import { cookieHeader, createOrgWithOwner, insertOrganization } from '../../test/auth'
 import { getTestDb, truncateAll } from '../../test/db'
 import { addMember, createCredentialUser, signIn } from '../auth/users'
-import { session } from '../db/schema'
+import { member, session } from '../db/schema'
 import { getOrg, getUser, requireActiveOrg, requireSession } from './tenancy'
 
 const credentials = { email: 'julien@lambert.example', password: randomUUID() }
@@ -144,6 +144,35 @@ describe('tenancy guards', () => {
       expect(response.statusCode).toBe(200)
       expect(response.json()).toMatchObject({ id: organizationId })
     }
+  })
+})
+
+describe('createOrgWithOwner', () => {
+  beforeEach(async () => {
+    await truncateAll(getTestDb())
+  })
+
+  it('gives two isolated organizations, each opened by its own cookie', async () => {
+    const { app, deps } = await createTestApp()
+    app.get('/api/app/x', (request) => getOrg(request))
+    const orgOf = async (cookie: string): Promise<unknown> =>
+      (await app.inject({ method: 'GET', url: '/api/app/x', headers: { cookie } })).json()
+
+    const a = await createOrgWithOwner(deps, { slug: 'menuiserie-a' })
+    const b = await createOrgWithOwner(deps, { slug: 'paysage-b', name: 'Paysage B' })
+
+    expect(await orgOf(a.cookie)).toMatchObject({ id: a.orgId, slug: 'menuiserie-a' })
+    expect(await orgOf(b.cookie)).toMatchObject({ id: b.orgId, name: 'Paysage B' })
+    const memberships = await deps.db
+      .select({ userId: member.userId, organizationId: member.organizationId, role: member.role })
+      .from(member)
+    expect(memberships).toHaveLength(2)
+    expect(memberships).toEqual(
+      expect.arrayContaining([
+        { userId: a.userId, organizationId: a.orgId, role: 'owner' },
+        { userId: b.userId, organizationId: b.orgId, role: 'owner' },
+      ]),
+    )
   })
 })
 
