@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  type OrganizationProfile,
   type ServicesUpdate,
   type SiteSettingsUpdate,
   type SiteView,
+  organizationProfileSchema,
   serviceAreaSchema,
   servicesUpdateSchema,
   siteEditSchema,
@@ -12,7 +14,14 @@ import {
   siteViewSchema,
 } from './site'
 
-const settings: SiteSettingsUpdate = {
+const profile: OrganizationProfile = {
+  name: 'Menuiserie Lambert',
+  shortName: 'Lambert',
+  trade: 'Menuisier',
+  city: 'Annecy',
+}
+
+const siteSettings: Omit<SiteSettingsUpdate, 'profile'> = {
   tagline: 'Menuisier à Annecy depuis 2009.',
   description: 'Cuisines, escaliers et dressings, dessinés avec vous.',
   phone: '04 65 71 12 34',
@@ -27,16 +36,12 @@ const settings: SiteSettingsUpdate = {
   },
 }
 
+const settings: SiteSettingsUpdate = { ...siteSettings, profile }
+
 const view: SiteView = {
-  organization: {
-    slug: 'menuiserie-lambert',
-    name: 'Menuiserie Lambert',
-    shortName: 'Lambert',
-    trade: 'Menuisier',
-    city: 'Annecy',
-  },
+  organization: { slug: 'menuiserie-lambert', ...profile },
   acceptsRequests: false,
-  settings: { ...settings, logoUrl: null, heroPhotoUrl: '/api/files/public/hero.webp' },
+  settings: { ...siteSettings, logoUrl: null, heroPhotoUrl: '/api/files/public/hero.webp' },
   services: [
     {
       id: 'svc-1',
@@ -104,6 +109,40 @@ describe('siteSettingsUpdateSchema', () => {
   })
 })
 
+describe('organizationProfileSchema', () => {
+  it('accepts the business profile', () => {
+    expect(organizationProfileSchema.parse(profile)).toEqual(profile)
+  })
+
+  it('does not let the slug change, because it is the site URL', () => {
+    const parsed = organizationProfileSchema.parse({ ...profile, slug: 'autre-site' })
+    expect(parsed).not.toHaveProperty('slug')
+  })
+
+  it('keeps the short name to 12 characters, in French', () => {
+    const result = organizationProfileSchema.safeParse({ ...profile, shortName: 'Menuiserie L.' })
+    expect(result.error?.issues[0]?.message).toBe('Saisissez au plus 12 caractères.')
+    expect(organizationProfileSchema.safeParse({ ...profile, shortName: 'L' }).success).toBe(true)
+  })
+
+  it.each([
+    ['name', 'M', 'a'.repeat(81)],
+    ['trade', 'M', 'a'.repeat(61)],
+    ['city', 'A', 'a'.repeat(81)],
+  ])('bounds the %s', (field, tooShort, tooLong) => {
+    expect(organizationProfileSchema.safeParse({ ...profile, [field]: tooShort }).success).toBe(
+      false,
+    )
+    expect(organizationProfileSchema.safeParse({ ...profile, [field]: tooLong }).success).toBe(
+      false,
+    )
+  })
+
+  it('is required in the settings update', () => {
+    expect(siteSettingsUpdateSchema.safeParse(siteSettings).success).toBe(false)
+  })
+})
+
 describe('serviceAreaSchema', () => {
   it('rejects an unknown band', () => {
     const result = serviceAreaSchema.safeParse({ communes: [{ name: 'Annecy', band: 'far' }] })
@@ -147,6 +186,7 @@ describe('siteEditSchema', () => {
       services: [{ ...service('Cuisines'), id: 'svc-1', visible: false, photoUrl: null }],
     }
     expect(siteEditSchema.parse(edit)).toEqual(edit)
+    expect(siteEditSchema.parse(edit).settings.profile).toEqual(profile)
   })
 })
 

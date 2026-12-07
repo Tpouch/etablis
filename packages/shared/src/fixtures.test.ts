@@ -31,8 +31,11 @@ describe('siteViewFixture', () => {
     expect(beforeAfter).toHaveLength(1)
   })
 
-  it('has settings a business could save', () => {
-    expect(siteSettingsUpdateSchema.safeParse(siteViewFixture.settings).success).toBe(true)
+  it('has settings and a profile a business could save', () => {
+    const { settings, organization } = siteViewFixture
+    expect(siteSettingsUpdateSchema.safeParse({ ...settings, profile: organization }).success).toBe(
+      true,
+    )
   })
 })
 

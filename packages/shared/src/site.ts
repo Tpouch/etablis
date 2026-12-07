@@ -21,8 +21,22 @@ export const serviceAreaSchema = z.object({
 })
 export type ServiceArea = z.infer<typeof serviceAreaSchema>
 
+/**
+ * The business profile shown in the site header, footer and legal notice. The slug is not part of
+ * it: it is the site URL, so it never changes.
+ */
+export const organizationProfileSchema = z.object({
+  name: textField(2, 80),
+  /** The giant word of the showcase hero. */
+  shortName: textField(1, 12),
+  trade: textField(2, 60),
+  city: textField(2, 80),
+})
+export type OrganizationProfile = z.infer<typeof organizationProfileSchema>
+
 /** The site settings a business edits on "Mon site". Files (logo, hero photo) have their own routes. */
 export const siteSettingsUpdateSchema = z.object({
+  profile: organizationProfileSchema,
   tagline: textField(1, 120),
   description: textField(1, 300),
   phone: phoneSchema,
