@@ -3,6 +3,8 @@
 #   docker build -f apps/api/Dockerfile -t etabli-api .
 # On start it applies the pending migrations, then serves the API on port 4000.
 # Uploaded files live in /data/storage: mount a volume there.
+# `node dist/seed/run.js` seeds the template businesses; build.mjs puts their photos
+# in dist/seed/photos, so they ship with the bundle.
 
 FROM node:24-alpine AS base
 ENV PNPM_HOME=/pnpm COREPACK_ENABLE_DOWNLOAD_PROMPT=0
