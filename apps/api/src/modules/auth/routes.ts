@@ -1,13 +1,16 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
 import { fromNodeHeaders } from 'better-auth/node'
+import type { FastifyPluginAsync } from 'fastify'
+import fp from 'fastify-plugin'
 import { CLIENT_IP_HEADER } from '../../auth/auth'
+import tenancy from '../../plugins/tenancy'
 
 /**
  * Better Auth's own endpoints under /api/auth, mounted as its Fastify guide
  * shows: the request is rebuilt as a Fetch `Request` and the `Response` copied
  * back. Better Auth checks the origin of state-changing requests itself.
  */
-const routes: FastifyPluginCallbackZod = (app, _options, done) => {
+const betterAuthRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
   app.route({
     method: ['GET', 'POST'],
     url: '/auth/*',
@@ -42,4 +45,15 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
   done()
 }
 
-export default routes
+/**
+ * The auth module, which app.ts registers before every other module. It also
+ * installs the tenancy plugin, and is wrapped with fastify-plugin so that
+ * plugin lands on the root instance and covers every module. fastify-plugin
+ * ignores the `prefix` option, so it is passed on to the routes.
+ */
+const authModule: FastifyPluginAsync<{ prefix?: string }> = async (app, options) => {
+  await app.register(tenancy)
+  await app.register(betterAuthRoutes, { prefix: options.prefix })
+}
+
+export default fp(authModule, { name: 'auth' })
