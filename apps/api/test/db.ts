@@ -5,12 +5,14 @@ import { withDatabase } from './global-setup'
 
 let connection: ReturnType<typeof createDb> | undefined
 
-/** This Vitest worker's own database, migrated and cloned by test/global-setup.ts. */
+/** URL of this Vitest worker's own database, migrated and cloned by test/global-setup.ts. */
+export function getTestDatabaseUrl(): string {
+  const name = `${inject('testDatabasePrefix')}_${process.env.VITEST_POOL_ID ?? '1'}`
+  return withDatabase(inject('testDatabaseUrl'), name)
+}
+
 export function getTestDb(): Db {
-  if (!connection) {
-    const name = `${inject('testDatabasePrefix')}_${process.env.VITEST_POOL_ID ?? '1'}`
-    connection = createDb(withDatabase(inject('testDatabaseUrl'), name))
-  }
+  connection ??= createDb(getTestDatabaseUrl())
   return connection.db
 }
 
