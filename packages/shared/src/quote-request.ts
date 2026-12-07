@@ -1,0 +1,69 @@
+import { z } from 'zod'
+
+import { budgetSchema, contactPreferenceSchema, timeframeSchema } from './enums'
+import { emailSchema, phoneSchema, textField } from './fields'
+
+export const MAX_QUOTE_PHOTOS = 5
+export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+const CHOOSE_WORK_TYPE = 'Choisissez un type de travaux.'
+
+/** Step 1. `serviceId` is `null` for "Autre projet"; `workType` keeps the title shown. */
+export const quoteWorkStepSchema = z.object({
+  serviceId: z.string({ error: CHOOSE_WORK_TYPE }).min(1, { error: CHOOSE_WORK_TYPE }).nullable(),
+  workType: textField(1, 80, { tooShort: CHOOSE_WORK_TYPE }),
+})
+
+/** Step 2. */
+export const quoteDescriptionStepSchema = z.object({
+  description: textField(20, 2000, {
+    tooShort: 'Décrivez votre projet en 20 caractères au moins.',
+  }),
+  commune: textField(2, 80, { tooShort: 'Indiquez la commune des travaux.' }),
+})
+
+/** Step 4 (step 3 holds the photos, sent as files next to the payload). */
+export const quoteBudgetStepSchema = z.object({
+  budget: budgetSchema,
+})
+
+/** Step 5. */
+export const quoteTimeframeStepSchema = z.object({
+  timeframe: timeframeSchema,
+  timeframeDependsOnOtherWork: z.boolean({
+    error: "Indiquez si la date dépend d'un autre chantier.",
+  }),
+})
+
+/** Step 6. */
+export const quoteContactStepSchema = z.object({
+  name: textField(2, 80, { tooShort: 'Indiquez votre nom.' }),
+  email: emailSchema,
+  phone: phoneSchema,
+  contactPreference: contactPreferenceSchema,
+})
+
+/** Step 7. */
+export const quoteConsentStepSchema = z.object({
+  consent: z.literal(true, { error: 'Votre accord est nécessaire pour envoyer la demande.' }),
+})
+
+/** The whole request, sent once at step 7 as the `payload` field of a multipart body. */
+export const quoteRequestCreateSchema = z.object({
+  ...quoteWorkStepSchema.shape,
+  ...quoteDescriptionStepSchema.shape,
+  ...quoteBudgetStepSchema.shape,
+  ...quoteTimeframeStepSchema.shape,
+  ...quoteContactStepSchema.shape,
+  ...quoteConsentStepSchema.shape,
+  /** Honeypot: hidden from people, so only bots fill it. */
+  website: z.string({ error: 'Ce champ doit rester vide.' }).max(0, {
+    error: 'Ce champ doit rester vide.',
+  }),
+})
+export type QuoteRequestCreate = z.infer<typeof quoteRequestCreateSchema>
+
+export const quoteRequestCreatedSchema = z.object({
+  reference: z.string(),
+})
+export type QuoteRequestCreated = z.infer<typeof quoteRequestCreatedSchema>
