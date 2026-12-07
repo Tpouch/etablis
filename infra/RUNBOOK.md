@@ -19,6 +19,8 @@ file: secrets live in the stack's env file on the server only.
 - Checks from the server run inside the containers, with `docker compose exec` (section 4).
 - The `api` container applies pending migrations, then starts. Uploaded files live in the `storage`
   volume, the database in `pgdata`, the demo mailbox in `mailpit`.
+- `web` and `api` run on a read-only root filesystem. They write only to `/tmp` and, for `web`,
+  Next's caches (tmpfs, emptied when the container restarts), and for `api` the `storage` volume.
 - `.github/workflows/docker-publish.yml` publishes both images after `ci` passes on `main`, tagged
   with the commit sha and `latest`. The web image is built with `API_INTERNAL_URL=http://api:4000`:
   `next build` freezes that target, so the API service must keep the name `api`.

@@ -33,8 +33,10 @@ COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /repo/apps/web/public ./apps/web/public
 # Next 16 writes at runtime only to .next/cache (fetch cache, optimized images) and
-# .next/server/route-cache (regenerated ISR pages, seeded from the build output).
-# Those two belong to the runtime user; the compiled server code stays root-owned.
+# .next/server/route-cache (pages it copies from the prerendered build output on first
+# read, then regenerates). The build leaves both empty: the production compose file
+# mounts a tmpfs on each, and these directories serve a plain `docker run`. They belong
+# to the runtime user; the compiled server code stays root-owned.
 RUN mkdir -p apps/web/.next/cache apps/web/.next/server/route-cache \
     && chown -R node:node apps/web/.next/cache apps/web/.next/server/route-cache
 
