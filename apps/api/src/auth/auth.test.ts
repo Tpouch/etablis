@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { testEnv } from '../../test/app'
 import { getTestDb } from '../../test/db'
-import { createAuth } from './auth'
+import { CLIENT_IP_HEADER, createAuth } from './auth'
 
 const env = testEnv()
 const auth = createAuth(getTestDb(), env)
@@ -71,5 +71,9 @@ describe('createAuth', () => {
     ['/organization/get-full-organization', 'GET'],
   ])('keeps %s, which asks for a session', async (path, method) => {
     expect((await call(path, method)).status).toBe(401)
+  })
+
+  it('reads the client IP only from the header the API sets', () => {
+    expect(auth.options.advanced.ipAddress.ipAddressHeaders).toEqual([CLIENT_IP_HEADER])
   })
 })

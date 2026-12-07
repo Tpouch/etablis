@@ -5,6 +5,16 @@ import type { Db } from '../db/client'
 import * as schema from '../db/schema'
 import type { Env } from '../env'
 
+/**
+ * Header Better Auth reads the client IP from (rate limiting, session IP).
+ *
+ * Contract: the route that mounts the auth handler must set this header to
+ * Fastify's `request.ip` on every request, overwriting any value the client
+ * sent. `request.ip` already honours TRUST_PROXY, so Better Auth never trusts a
+ * forwarded header on its own.
+ */
+export const CLIENT_IP_HEADER = 'x-etabli-client-ip'
+
 /** The only organization endpoints the workspace calls; every other one answers 404. */
 export const ORGANIZATION_PATHS = [
   '/organization/set-active',
@@ -51,6 +61,7 @@ export function createAuth(db: Db, env: Env) {
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
     disabledPaths: ['/sign-up/email', ...disabledOrganizationPaths],
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     plugins: [organizations],
   })
 }
