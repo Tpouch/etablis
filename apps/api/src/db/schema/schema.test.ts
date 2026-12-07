@@ -288,6 +288,65 @@ describe('database schema', () => {
     await expect(insert(ids)).rejects.toThrow()
   })
 
+  describe.each([
+    [
+      'project_photo.storage_key',
+      (key: string) =>
+        db
+          .update(projectPhoto)
+          .set({ storageKey: key })
+          .where(eq(projectPhoto.organizationId, 'lambert')),
+    ],
+    [
+      'quote_request_photo.storage_key',
+      (key: string) =>
+        db
+          .update(quoteRequestPhoto)
+          .set({ storageKey: key })
+          .where(eq(quoteRequestPhoto.organizationId, 'lambert')),
+    ],
+    [
+      'service.photo_key',
+      (key: string) =>
+        db.update(service).set({ photoKey: key }).where(eq(service.organizationId, 'lambert')),
+    ],
+    [
+      'site_settings.logo_key',
+      (key: string) =>
+        db
+          .update(siteSettings)
+          .set({ logoKey: key })
+          .where(eq(siteSettings.organizationId, 'lambert')),
+    ],
+    [
+      'site_settings.hero_photo_key',
+      (key: string) =>
+        db
+          .update(siteSettings)
+          .set({ heroPhotoKey: key })
+          .where(eq(siteSettings.organizationId, 'lambert')),
+    ],
+  ])('%s', (_column, setKey) => {
+    beforeEach(async () => {
+      await createOrganization('lambert')
+      await createOrganization('morel')
+      await fillOrganization('lambert', null)
+    })
+
+    it('accepts a key under its own organization', async () => {
+      await expect(setKey('orgs/lambert/public/photo.webp')).resolves.toBeDefined()
+    })
+
+    it.each([
+      'orgs/morel/public/photo.webp',
+      'orgs/lambertx/public/photo.webp',
+      'orgs/lambert',
+      'lambert/public/photo.webp',
+    ])('refuses the key %s', async (key) => {
+      await expect(setKey(key)).rejects.toThrow()
+    })
+  })
+
   it('detaches quote requests from a deleted service and keeps them in their organization', async () => {
     await createOrganization('lambert')
     const { serviceId } = await fillOrganization('lambert', null)

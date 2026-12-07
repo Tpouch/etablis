@@ -108,7 +108,8 @@ CREATE TABLE "project_photo" (
 	"storage_key" text NOT NULL,
 	"position" integer NOT NULL,
 	"role" "photo_role",
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "project_photo_storage_key_check" CHECK ("project_photo"."storage_key" IS NULL OR starts_with("project_photo"."storage_key", 'orgs/' || "project_photo"."organization_id" || '/'))
 );
 --> statement-breakpoint
 CREATE TABLE "quote_request" (
@@ -149,7 +150,8 @@ CREATE TABLE "quote_request_photo" (
 	"storage_key" text NOT NULL,
 	"size_bytes" integer NOT NULL,
 	"mime" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "quote_request_photo_storage_key_check" CHECK ("quote_request_photo"."storage_key" IS NULL OR starts_with("quote_request_photo"."storage_key", 'orgs/' || "quote_request_photo"."organization_id" || '/'))
 );
 --> statement-breakpoint
 CREATE TABLE "quote_request_status_history" (
@@ -172,7 +174,8 @@ CREATE TABLE "service" (
 	"position" integer NOT NULL,
 	"visible" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "service_organization_id_key" UNIQUE("organization_id","id")
+	CONSTRAINT "service_organization_id_key" UNIQUE("organization_id","id"),
+	CONSTRAINT "service_photo_key_check" CHECK ("service"."photo_key" IS NULL OR starts_with("service"."photo_key", 'orgs/' || "service"."organization_id" || '/'))
 );
 --> statement-breakpoint
 CREATE TABLE "site_settings" (
@@ -187,7 +190,9 @@ CREATE TABLE "site_settings" (
 	"hero_photo_key" text,
 	"service_area" jsonb DEFAULT '{"communes":[]}'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "site_settings_logo_key_check" CHECK ("site_settings"."logo_key" IS NULL OR starts_with("site_settings"."logo_key", 'orgs/' || "site_settings"."organization_id" || '/')),
+	CONSTRAINT "site_settings_hero_photo_key_check" CHECK ("site_settings"."hero_photo_key" IS NULL OR starts_with("site_settings"."hero_photo_key", 'orgs/' || "site_settings"."organization_id" || '/'))
 );
 --> statement-breakpoint
 CREATE TABLE "demo_instance" (
