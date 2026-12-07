@@ -6,7 +6,14 @@ import { createOrgWithOwner } from '../../../test/auth'
 import { getTestDb, truncateAll } from '../../../test/db'
 import { InMemoryStorage } from '../../../test/fakes'
 import { insertRequest, insertRequestPhoto } from '../../../test/requests'
-import { quoteRequest, quoteRequestNote, quoteRequestStatusHistory } from '../../db/schema'
+import {
+  quoteRequest,
+  quoteRequestNote,
+  quoteRequestPhoto,
+  quoteRequestStatusHistory,
+} from '../../db/schema'
+
+const PHOTO = Buffer.from('webp bytes')
 
 const storage = new InMemoryStorage()
 const { app, deps } = await createTestApp({ storage })
@@ -102,6 +109,18 @@ describe('organization isolation', () => {
     expect(response.statusCode).toBe(404)
     expect(response.json()).toEqual({ error: 'not_found' })
     expect(await snapshot(bRequestId)).toEqual(before)
+  })
+
+  it('answers 404 for a photo of another organization request', async () => {
+    const bPhotoId = await insertRequestPhoto({ db, storage }, b.orgId, bRequestId, PHOTO)
+    const aRequestId = await insertRequest(db, a.orgId)
+
+    for (const requestId of [bRequestId, aRequestId]) {
+      const response = await get(`/api/app/requests/${requestId}/photos/${bPhotoId}`)
+
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ error: 'not_found' })
+    }
   })
 })
 
@@ -330,5 +349,40 @@ describe('POST /api/app/requests/:id/notes', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json()).toMatchObject({ error: 'invalid_request' })
     expect((await snapshot(id)).notes).toEqual([])
+  })
+})
+
+describe('GET /api/app/requests/:id/photos/:photoId', () => {
+  it('serves the private photo, never to be cached by a shared cache', async () => {
+    const id = await insertRequest(db, a.orgId)
+    const photoId = await insertRequestPhoto({ db, storage }, a.orgId, id, PHOTO)
+
+    const response = await get(`/api/app/requests/${id}/photos/${photoId}`)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['content-type']).toBe('image/webp')
+    expect(response.headers['cache-control']).toBe('private, no-store')
+    expect(response.headers['x-content-type-options']).toBe('nosniff')
+    expect(response.rawPayload.equals(PHOTO)).toBe(true)
+  })
+
+  it('answers 404 for a photo of another request of the organization', async () => {
+    const id = await insertRequest(db, a.orgId)
+    const other = await insertRequest(db, a.orgId)
+    const photoId = await insertRequestPhoto({ db, storage }, a.orgId, other, PHOTO)
+
+    expect((await get(`/api/app/requests/${id}/photos/${photoId}`)).statusCode).toBe(404)
+  })
+
+  it('answers 404 when the stored file is missing', async () => {
+    const id = await insertRequest(db, a.orgId)
+    const photoId = await insertRequestPhoto({ db, storage }, a.orgId, id, PHOTO)
+    const [row] = await db
+      .select({ key: quoteRequestPhoto.storageKey })
+      .from(quoteRequestPhoto)
+      .where(eq(quoteRequestPhoto.id, photoId))
+    await storage.delete(row?.key ?? '')
+
+    expect((await get(`/api/app/requests/${id}/photos/${photoId}`)).statusCode).toBe(404)
   })
 })

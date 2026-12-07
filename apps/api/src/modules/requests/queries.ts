@@ -269,3 +269,23 @@ export async function addRequestNote(
   await db.insert(quoteRequestNote).values({ organizationId, quoteRequestId: id, ...note })
   return true
 }
+
+/** The storage key of a photo of the request, as stored in its row; `null` when missing. */
+export async function findRequestPhotoKey(
+  db: Db,
+  organizationId: string,
+  requestId: string,
+  photoId: string,
+): Promise<string | null> {
+  const [photo] = await db
+    .select({ storageKey: quoteRequestPhoto.storageKey })
+    .from(quoteRequestPhoto)
+    .where(
+      and(
+        eq(quoteRequestPhoto.organizationId, organizationId),
+        eq(quoteRequestPhoto.quoteRequestId, requestId),
+        eq(quoteRequestPhoto.id, photoId),
+      ),
+    )
+  return photo?.storageKey ?? null
+}
