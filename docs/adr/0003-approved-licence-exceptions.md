@@ -6,13 +6,16 @@ Status: accepted
 ## Context
 
 The project is published under the PolyForm Noncommercial License 1.0.0, and its rule is to depend
-only on permissive licences (MIT, Apache-2.0, BSD, ISC, OFL for fonts). A licence review of the
-Wave 0 dependency tree found three transitive dependencies outside that list. None of them is
-imported by our code directly; they come with the stack chosen in `INSTRUCTION.md`.
+only on permissive licences (MIT, Apache-2.0, BSD, ISC, OFL for fonts). Licence reviews of the
+dependency tree found four packages outside that list. None of them is imported by our code: each
+comes with a dependency we chose. `sharp` (Apache-2.0) is a direct API dependency, and the libvips
+binaries it loads arrive through it; the other three come with the web stack and its tests.
 
 ## Decision
 
-The owner approves these three, because they are used unmodified and linked dynamically:
+The owner approves these four, because each is used unmodified: libvips is linked dynamically,
+`lightningcss` only runs when the CSS is built, `caniuse-lite` is data, and `axe-core` only runs in
+the web tests.
 
 | Package                | Licence           | Pulled in by                               |
 | ---------------------- | ----------------- | ------------------------------------------ |

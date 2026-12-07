@@ -1,10 +1,10 @@
 'use client'
 
 import {
+  formatNames,
   MAX_PHOTO_BYTES,
   MAX_QUOTE_PHOTOS,
   PHOTO_MIME_TYPES,
-  type PhotoMimeType,
 } from '@etabli/shared/quote-request'
 import { Plus, Upload as UploadIcon, X } from 'lucide-react'
 import { useCallback, useId, useRef, useState } from 'react'
@@ -25,16 +25,7 @@ export type UploadProps = {
 
 const MEGABYTE = 1024 * 1024
 
-const FORMAT_NAMES: Record<PhotoMimeType, string> = {
-  'image/jpeg': 'JPG',
-  'image/png': 'PNG',
-  'image/webp': 'WebP',
-}
-
-/** "JPG, PNG ou WebP", from the shared list of accepted types. */
-const FORMATS = new Intl.ListFormat('fr', { type: 'disjunction' }).format(
-  PHOTO_MIME_TYPES.map((type) => FORMAT_NAMES[type]),
-)
+const FORMATS = formatNames(PHOTO_MIME_TYPES)
 
 function fileKey(file: File): string {
   return `${file.name}-${String(file.size)}-${String(file.lastModified)}`

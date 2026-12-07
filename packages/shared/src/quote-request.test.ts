@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_PHOTO_BYTES,
   MAX_QUOTE_PHOTOS,
+  formatNames,
   PHOTO_MIME_TYPES,
   type QuoteRequestCreate,
   quoteBudgetStepSchema,
@@ -146,5 +147,12 @@ describe('photo limits', () => {
 
   it('accepts JPEG, PNG and WebP only', () => {
     expect(PHOTO_MIME_TYPES).toEqual(['image/jpeg', 'image/png', 'image/webp'])
+  })
+})
+
+describe('formatNames', () => {
+  it('names the formats of a list the way the forms do', () => {
+    expect(formatNames(PHOTO_MIME_TYPES)).toBe('JPG, PNG ou WebP')
+    expect(formatNames(['image/png', 'image/webp'])).toBe('PNG ou WebP')
   })
 })

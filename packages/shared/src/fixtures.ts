@@ -3,10 +3,11 @@
  * The businesses and people are fictional; phone numbers use ranges reserved for fiction.
  */
 import type { Dashboard } from './dashboard'
+import { publicFileUrl } from './files'
 import type { RequestDetail, RequestList, RequestListItem } from './requests'
 import type { SiteView } from './site'
 
-const LAMBERT_FILES = '/api/files/public/orgs/org-lambert/public'
+const lambertFile = (path: string) => publicFileUrl('org-lambert', path)
 
 export const siteViewFixture: SiteView = {
   organization: {
@@ -26,7 +27,7 @@ export const siteViewFixture: SiteView = {
     address: '12 rue des Artisans, 74940 Annecy',
     accent: 'cordeau',
     logoUrl: null,
-    heroPhotoUrl: `${LAMBERT_FILES}/hero.webp`,
+    heroPhotoUrl: lambertFile('hero.webp'),
     serviceArea: {
       communes: [
         { name: 'Annecy', band: 'lt15' },
@@ -45,14 +46,14 @@ export const siteViewFixture: SiteView = {
       title: 'Cuisines',
       description: 'Plans en chêne, noyer ou frêne, façades laquées, pose et raccords.',
       bullets: ['Relevé et plans en 3D', 'Fabrication en atelier', 'Pose et raccords'],
-      photoUrl: `${LAMBERT_FILES}/services/cuisines.webp`,
+      photoUrl: lambertFile('services/cuisines.webp'),
     },
     {
       id: 'svc-escaliers',
       title: 'Escaliers',
       description: 'Droits, quart tournant ou suspendus, garde-corps bois et acier.',
       bullets: ['Escaliers sur mesure', 'Rénovation de marches', 'Garde-corps'],
-      photoUrl: `${LAMBERT_FILES}/services/escaliers.webp`,
+      photoUrl: lambertFile('services/escaliers.webp'),
     },
     {
       id: 'svc-dressings',
@@ -71,8 +72,8 @@ export const siteViewFixture: SiteView = {
       year: 2025,
       description: 'Marches, contremarches et garde-corps refaits en frêne massif.',
       photos: [
-        { url: `${LAMBERT_FILES}/projects/escalier-avant.webp`, role: 'before' },
-        { url: `${LAMBERT_FILES}/projects/escalier-apres.webp`, role: 'after' },
+        { url: lambertFile('projects/escalier-avant.webp'), role: 'before' },
+        { url: lambertFile('projects/escalier-apres.webp'), role: 'after' },
       ],
     },
     {
@@ -82,7 +83,7 @@ export const siteViewFixture: SiteView = {
       city: 'Annecy',
       year: 2025,
       description: 'Cuisine ouverte avec îlot, plan de travail en chêne huilé.',
-      photos: [{ url: `${LAMBERT_FILES}/projects/cuisine.webp`, role: null }],
+      photos: [{ url: lambertFile('projects/cuisine.webp'), role: null }],
     },
     {
       id: 'prj-dressing-seynod',
@@ -91,7 +92,7 @@ export const siteViewFixture: SiteView = {
       city: 'Seynod',
       year: 2024,
       description: 'Dressing de chambre parentale sous une pente de toit.',
-      photos: [{ url: `${LAMBERT_FILES}/projects/dressing.webp`, role: null }],
+      photos: [{ url: lambertFile('projects/dressing.webp'), role: null }],
     },
   ],
 }

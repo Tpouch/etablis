@@ -110,9 +110,38 @@ describe('buildApp', () => {
     const response = await app.inject({ method: 'GET', url: '/api/test/page?page=0' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json()).toMatchObject({
+    expect(response.json()).toEqual({
       error: 'invalid_request',
-      issues: [expect.objectContaining({ instancePath: '/page' })],
+      issues: [{ path: ['page'], message: expect.any(String) as string }],
+    })
+  })
+
+  it('gives the path of each rejected field, from the root of the body', async () => {
+    const { app, deps } = await createTestApp()
+    const body = z.object({
+      services: z.array(z.object({ title: z.string().min(2, 'Trop court.') })),
+    })
+    app
+      .withTypeProvider<ZodTypeProvider>()
+      .post('/api/test/services', { schema: { body } }, () => ({ ok: true }))
+    const post = (payload: unknown) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/test/services',
+        headers: { origin: deps.env.PUBLIC_ORIGIN, 'content-type': 'application/json' },
+        payload: JSON.stringify(payload),
+      })
+
+    const field = await post({ services: [{ title: 'Cuisines' }, { title: 'x' }] })
+    const whole = await post(['not', 'an', 'object'])
+
+    expect(field.json()).toEqual({
+      error: 'invalid_request',
+      issues: [{ path: ['services', '1', 'title'], message: 'Trop court.' }],
+    })
+    expect(whole.json()).toEqual({
+      error: 'invalid_request',
+      issues: [{ path: [], message: expect.any(String) as string }],
     })
   })
 

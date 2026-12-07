@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { MAX_PHOTO_BYTES } from '@etabli/shared/quote-request'
+import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
 import sharp, { type Sharp } from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { ImageTooLargeError, processImage, processLogo, UnsupportedImageError } from './images'
@@ -55,6 +55,15 @@ describe('processImage', () => {
     expect([image.width, image.height]).toEqual([400, 200])
   })
 
+  it.each(PHOTO_MIME_TYPES)('accepts %s, as the quote form does', async (mime) => {
+    const format = ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' } as const)[
+      mime
+    ]
+    const input = await solidImage(20, 10).toFormat(format).toBuffer()
+
+    await expect(processImage(input)).resolves.toMatchObject({ width: 20, height: 10 })
+  })
+
   it('rejects HTML disguised as a JPEG', async () => {
     await expect(processImage(await fixture('fake.jpg'))).rejects.toThrow(UnsupportedImageError)
   })
@@ -69,6 +78,9 @@ describe('processImage', () => {
     const gif = await solidImage(10, 10).gif().toBuffer()
 
     await expect(processImage(gif)).rejects.toThrow(UnsupportedImageError)
+    await expect(processImage(gif)).rejects.toThrow(
+      'Format non pris en charge. Utilisez une image JPG, PNG ou WebP.',
+    )
   })
 
   it('rejects a truncated JPEG', async () => {
@@ -104,6 +116,9 @@ describe('processLogo', () => {
     const jpeg = await solidImage(100, 100).jpeg().toBuffer()
 
     await expect(processLogo(jpeg)).rejects.toThrow(UnsupportedImageError)
+    await expect(processLogo(jpeg)).rejects.toThrow(
+      'Format non pris en charge. Utilisez un logo PNG ou WebP.',
+    )
   })
 
   it('rejects SVG', async () => {

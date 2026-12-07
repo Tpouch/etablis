@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { publicFileUrl } from './files'
+
 import {
   type Project,
   type ProjectCreate,
@@ -22,9 +24,9 @@ const project: Project = {
   id: 'prj-1',
   position: 0,
   photos: [
-    { id: 'pho-1', url: '/api/files/public/before.webp', role: 'before' },
-    { id: 'pho-2', url: '/api/files/public/after.webp', role: 'after' },
-    { id: 'pho-3', url: '/api/files/public/detail.webp', role: null },
+    { id: 'pho-1', url: publicFileUrl('org-1', 'before.webp'), role: 'before' },
+    { id: 'pho-2', url: publicFileUrl('org-1', 'after.webp'), role: 'after' },
+    { id: 'pho-3', url: publicFileUrl('org-1', 'detail.webp'), role: null },
   ],
 }
 
