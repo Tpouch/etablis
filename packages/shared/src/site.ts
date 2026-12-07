@@ -78,9 +78,15 @@ export const servicesUpdateSchema = z.object({
 })
 export type ServicesUpdate = z.infer<typeof servicesUpdateSchema>
 
-/** What "Mon site" loads: the editable settings and every service, hidden ones included. */
+/**
+ * What "Mon site" loads: the editable settings and every service, hidden ones included.
+ * The file URLs are read-only here: the logo and the hero photo have their own upload routes.
+ */
 export const siteEditSchema = z.object({
-  settings: siteSettingsUpdateSchema.extend({ logoUrl: z.string().nullable() }),
+  settings: siteSettingsUpdateSchema.extend({
+    logoUrl: z.string().nullable(),
+    heroPhotoUrl: z.string().nullable(),
+  }),
   services: z.array(
     serviceFieldsSchema.extend({ id: z.string(), photoUrl: z.string().nullable() }),
   ),
@@ -89,6 +95,9 @@ export type SiteEdit = z.infer<typeof siteEditSchema>
 
 export const siteLogoSchema = z.object({ logoUrl: z.string() })
 export type SiteLogo = z.infer<typeof siteLogoSchema>
+
+export const siteHeroPhotoSchema = z.object({ heroPhotoUrl: z.string() })
+export type SiteHeroPhoto = z.infer<typeof siteHeroPhotoSchema>
 
 /** Public view of a showcase site: visible services and published projects only, in order. */
 export const siteViewSchema = z.object({
