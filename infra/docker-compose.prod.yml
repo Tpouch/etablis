@@ -3,9 +3,10 @@
 # is required: Compose refuses to start the stack while it is empty.
 #
 # Only `web` is reachable from outside: Nginx Proxy Manager forwards both the root
-# domain and the showcase subdomains to web:3000 over the shared proxy network,
-# and the browser reaches the API through web's /api rewrite. The API, Postgres
-# and Mailpit (SMTP and UI) stay on the internal network.
+# domain and the showcase subdomains to web:3000 over `etabli-edge`, a network the
+# two of them share with nothing else, and the browser reaches the API through
+# web's /api rewrite. The API, Postgres and Mailpit (SMTP and UI) stay on the
+# internal network.
 name: etabli-prod
 
 x-hardening: &hardening
@@ -25,10 +26,13 @@ services:
       # Server-side calls; the browser's /api rewrite was frozen into the image at build.
       API_INTERNAL_URL: http://api:4000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
-    ports:
-      # Loopback only: for checks from the host, never exposed to the internet.
-      - '127.0.0.1:${WEB_PORT:-3000}:3000'
-    networks: [internal, proxy]
+    # No published port: Nginx Proxy Manager reaches web over etabli-edge, and checks
+    # from the server go through `docker compose exec` (infra/RUNBOOK.md, section 4).
+    networks:
+      internal:
+      edge:
+        # The name Nginx Proxy Manager forwards to: unlike `web`, no other stack it serves uses it.
+        aliases: [etabli-web]
     depends_on:
       api:
         condition: service_healthy
@@ -48,10 +52,11 @@ services:
       SMTP_URL: smtp://mailpit:1025
       MAILPIT_API_URL: http://mailpit:8025
       WEB_INTERNAL_URL: http://web:3000
-      # Only the hops in front of the API: the internal network (web) and Nginx
-      # Proxy Manager's static address. A wider range would let a client spoof its
-      # X-Forwarded-For and dodge the per-IP rate limits.
-      TRUST_PROXY: ${INTERNAL_SUBNET:?},${PROXY_IP:?}
+      # The per-IP rate limits read the visitor's address from X-Forwarded-For. The
+      # API trusts its one hop, web, on the internal network. Web's /api rewrite
+      # forwards the header as it got it, so the address is the one Nginx Proxy
+      # Manager wrote, as long as nothing else can reach web (see the edge network).
+      TRUST_PROXY: ${INTERNAL_SUBNET:?}
     volumes:
       - storage:/data/storage
     networks: [internal]
@@ -94,9 +99,10 @@ networks:
       config:
         # Fixed, so TRUST_PROXY can name it.
         - subnet: ${INTERNAL_SUBNET:?}
-  proxy:
-    # The network Nginx Proxy Manager is attached to, with the static PROXY_IP.
-    name: ${PROXY_NETWORK:?}
+  edge:
+    # Nginx Proxy Manager and web, nothing else: whatever can reach web:3000 picks the
+    # X-Forwarded-For the API trusts. Created once on the host (infra/RUNBOOK.md, section 5).
+    name: etabli-edge
     external: true
 
 volumes:
