@@ -1,0 +1,33 @@
+import { z } from 'zod'
+
+const secret = z.string().min(32)
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z.string().min(1),
+  PUBLIC_ORIGIN: z.url().default('http://localhost:3000'),
+  ROOT_DOMAIN: z.string().min(1).default('localhost'),
+  BETTER_AUTH_SECRET: secret,
+  STORAGE_DIR: z.string().min(1).default('./var/storage'),
+  SMTP_URL: z.string().min(1).default('smtp://localhost:1025'),
+  MAIL_FROM: z.string().min(1).default('Établi <no-reply@etabli.devgoblin.fr>'),
+  MAILPIT_API_URL: z.url().default('http://localhost:8025'),
+  WEB_INTERNAL_URL: z.url().default('http://localhost:3000'),
+  REVALIDATE_SECRET: secret,
+  DEMO_SWEEP_ENABLED: z.stringbool().default(true),
+})
+
+export type Env = z.infer<typeof envSchema>
+
+/**
+ * Validates the process environment once at startup. The error lists the
+ * offending keys and rules, never the values, so secrets stay out of logs.
+ */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source)
+  if (!result.success) {
+    throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`)
+  }
+  return result.data
+}
