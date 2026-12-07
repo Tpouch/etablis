@@ -2,3 +2,4 @@ LICENSE.md
 pnpm-lock.yaml
 .github/workflows/release.yml
 .github/workflows/release-on-merge.yml
+apps/api/drizzle/
