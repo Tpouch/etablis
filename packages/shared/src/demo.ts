@@ -1,13 +1,21 @@
 import { z } from 'zod'
 
-/** Key of a demo instance: 6 characters from the base32 alphabet, used in slugs and mail tags. */
+/**
+ * Key of a demo instance: 6 characters from the base32 alphabet, used in slugs and mail tags.
+ * The key is public (it appears in the showcase subdomain), so it is never a credential.
+ */
 export const DEMO_KEY_PATTERN = /^[a-z2-7]{6}$/
 export const demoKeySchema = z.string().regex(DEMO_KEY_PATTERN)
 
+/**
+ * Answer to the creation of a demo instance. It is the only response that carries the password:
+ * the password is random per instance and never stored in clear, so it cannot be read back later.
+ */
 export const demoInstanceCreatedSchema = z.object({
   key: demoKeySchema,
   expiresAt: z.iso.datetime(),
   redirectTo: z.literal('/app'),
+  credentials: z.object({ email: z.email(), password: z.string().min(1) }),
 })
 export type DemoInstanceCreated = z.infer<typeof demoInstanceCreatedSchema>
 
@@ -23,8 +31,8 @@ export const demoSessionSchema = z.object({
       showcaseUrl: z.url(),
     }),
   ),
-  /** Shown in the demo bar, so the visitor can sign in again. */
-  credentials: z.object({ email: z.string(), password: z.string() }),
+  /** Shown in the demo bar. No password: it was returned once, at creation. */
+  credentials: z.object({ email: z.email() }),
 })
 export type DemoSession = z.infer<typeof demoSessionSchema>
 
