@@ -1,0 +1,197 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  getRewrittenUrl,
+  isRewrite,
+  unstable_doesMiddlewareMatch,
+} from 'next/experimental/testing/server'
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { siteExists } from './lib/site-exists'
+import { config, proxy, SITE_PAGES } from './proxy'
+
+vi.mock('./lib/site-exists', () => ({ siteExists: vi.fn() }))
+
+function requestFor(host: string, path: string): NextRequest {
+  return new NextRequest(`http://${host}${path}`, {
+    headers: { host, 'x-forwarded-for': '203.0.113.7' },
+  })
+}
+
+describe('proxy', () => {
+  beforeEach(() => {
+    vi.stubEnv('ROOT_DOMAIN', 'localhost')
+    vi.mocked(siteExists).mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.mocked(siteExists).mockReset()
+  })
+
+  it('rewrites a showcase host to its site, kept out of search engines', async () => {
+    const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', '/services'))
+
+    expect(siteExists).toHaveBeenCalledWith('menuiserie-lambert', '203.0.113.7')
+    expect(isRewrite(response)).toBe(true)
+    expect(getRewrittenUrl(response)).toBe(
+      'http://menuiserie-lambert.localhost:3000/sites/menuiserie-lambert/services',
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  })
+
+  it('rewrites the home page of a showcase host without a trailing slash and keeps the query', async () => {
+    const home = await proxy(requestFor('morel-paysage.localhost:3000', '/'))
+    const zone = await proxy(requestFor('morel-paysage.localhost:3000', '/zone?vue=carte'))
+
+    expect(getRewrittenUrl(home)).toBe('http://morel-paysage.localhost:3000/sites/morel-paysage')
+    expect(getRewrittenUrl(zone)).toBe(
+      'http://morel-paysage.localhost:3000/sites/morel-paysage/zone?vue=carte',
+    )
+  })
+
+  it('serves the showcase of a demo instance copy', async () => {
+    const response = await proxy(requestFor('menuiserie-lambert--k7x2mp.localhost:3000', '/'))
+
+    expect(getRewrittenUrl(response)).toBe(
+      'http://menuiserie-lambert--k7x2mp.localhost:3000/sites/menuiserie-lambert--k7x2mp',
+    )
+  })
+
+  it.each(['/nulle-part', '/logo.png', '/services/x', '/devis'])(
+    'sends %s, not a page of the site, to the site 404 with a 404 status',
+    async (path) => {
+      const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', path))
+
+      expect(getRewrittenUrl(response)).toBe(
+        `http://menuiserie-lambert.localhost:3000/sites/menuiserie-lambert${path}`,
+      )
+      expect(response.status).toBe(404)
+      expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    },
+  )
+
+  it('lists every page of app/sites/[slug], so none of them answers 404', () => {
+    // Vitest runs from apps/web.
+    const pages = readdirSync(join(process.cwd(), 'app/sites/[slug]'), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('['))
+      .map((entry) => `/${entry.name}`)
+
+    expect([...SITE_PAGES].sort()).toEqual(['/', ...pages].sort())
+  })
+
+  it('answers 404 to a showcase host whose site does not exist, before any render', async () => {
+    vi.mocked(siteExists).mockResolvedValue(false)
+
+    const response = await proxy(requestFor('inconnu.localhost:3000', '/services'))
+
+    expect(getRewrittenUrl(response)).toBe('http://inconnu.localhost:3000/sites/_introuvable')
+    expect(response.status).toBe(404)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  })
+
+  it('sends the API calls of a showcase host to the API itself, with the robots header', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    const response = await proxy(
+      requestFor('menuiserie-lambert.localhost:3000', '/api/files/public/a.webp?v=2'),
+    )
+
+    // Not left to the next.config rewrite: Next drops the proxy's headers on an external rewrite.
+    expect(getRewrittenUrl(response)).toBe('http://api:4000/api/files/public/a.webp?v=2')
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    expect(siteExists).not.toHaveBeenCalled()
+  })
+
+  it("lets Next's own files through on a showcase host, with the robots header", async () => {
+    const response = await proxy(
+      requestFor('menuiserie-lambert.localhost:3000', '/_next/image?url=%2Fa.webp&w=256&q=75'),
+    )
+
+    expect(isRewrite(response)).toBe(false)
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    expect(siteExists).not.toHaveBeenCalled()
+  })
+
+  it('hides the internal showcase routes on the root host', async () => {
+    const response = await proxy(requestFor('localhost:3000', '/sites/x'))
+
+    expect(getRewrittenUrl(response)).toBe('http://localhost:3000/404')
+    expect(response.headers.get('x-robots-tag')).toBeNull()
+  })
+
+  it('lets the other pages of the root host through', async () => {
+    const response = await proxy(requestFor('localhost:3000', '/app'))
+
+    expect(isRewrite(response)).toBe(false)
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('answers 404 to a host it does not serve, but lets the API rewrite through', async () => {
+    expect((await proxy(requestFor('a.b.localhost', '/'))).status).toBe(404)
+    expect((await proxy(requestFor('api.localhost:3000', '/'))).status).toBe(404)
+    expect((await proxy(requestFor('example.com', '/'))).status).toBe(404)
+    const health = await proxy(requestFor('127.0.0.1:3000', '/api/health'))
+    expect(health.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('serves /internal only to the internal network, not on a public host', async () => {
+    vi.stubEnv('ROOT_DOMAIN', 'etabli.test')
+    const internal = await proxy(requestFor('etabli-web:3000', '/internal/revalidate'))
+    expect(internal.headers.get('x-middleware-next')).toBe('1')
+
+    expect((await proxy(requestFor('etabli.test', '/internal/revalidate'))).status).toBe(404)
+    const showcase = await proxy(
+      requestFor('menuiserie-lambert.etabli.test', '/internal/revalidate'),
+    )
+    expect(showcase.status).toBe(404)
+    expect(isRewrite(showcase)).toBe(false)
+    expect(showcase.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    expect(siteExists).not.toHaveBeenCalled()
+  })
+
+  it('serves /internal on the root host in development, where the API calls localhost:3000', async () => {
+    const root = await proxy(requestFor('localhost:3000', '/internal/revalidate'))
+    expect(root.headers.get('x-middleware-next')).toBe('1')
+
+    const internal = await proxy(requestFor('etabli-web:3000', '/internal/revalidate'))
+    expect(internal.headers.get('x-middleware-next')).toBe('1')
+    const showcase = await proxy(
+      requestFor('menuiserie-lambert.localhost:3000', '/internal/revalidate'),
+    )
+    expect(showcase.status).toBe(404)
+    expect(isRewrite(showcase)).toBe(false)
+  })
+
+  it('reads the root domain from ROOT_DOMAIN', async () => {
+    vi.stubEnv('ROOT_DOMAIN', 'etabli.devgoblin.fr')
+
+    const showcase = await proxy(requestFor('menuiserie-lambert.etabli.devgoblin.fr', '/zone'))
+    expect(getRewrittenUrl(showcase)).toBe(
+      'http://menuiserie-lambert.etabli.devgoblin.fr/sites/menuiserie-lambert/zone',
+    )
+    expect((await proxy(requestFor('menuiserie-lambert.localhost:3000', '/'))).status).toBe(404)
+  })
+
+  it.each([
+    '/',
+    '/services',
+    '/logo.png',
+    '/favicon.ico',
+    '/api/health',
+    '/internal/revalidate',
+    '/_next/image',
+    '/sites/x/logo.png',
+  ])('runs on %s', (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true)
+  })
+
+  it('skips the build assets', () => {
+    expect(unstable_doesMiddlewareMatch({ config, url: '/_next/static/chunks/a.js' })).toBe(false)
+  })
+})

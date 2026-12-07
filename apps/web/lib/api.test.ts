@@ -56,6 +56,14 @@ describe('apiGet', () => {
     await expect(apiGet('/api/public/sites/inconnu', siteSchema)).resolves.toBeNull()
   })
 
+  it('returns null on 404 without waiting for the body to be released', async () => {
+    // A branch of a tee, as with Next.js fetch caching: cancelling it alone never settles.
+    const [body] = new ReadableStream({ start() {} }).tee()
+    fetchMock.mockResolvedValue(new Response(body, { status: 404 }))
+
+    await expect(apiGet('/api/public/sites/inconnu', siteSchema)).resolves.toBeNull()
+  })
+
   it('throws an ApiError with the status and body on a 500', async () => {
     fetchMock.mockResolvedValue(jsonResponse(500, { message: 'Erreur' }))
 
