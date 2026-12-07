@@ -246,3 +246,11 @@ Each merge to `main` publishes new `latest` images. Redeploy the stack (Coolify 
 the images again); the API applies new migrations when it starts. Migrations only go forward: to
 roll back across a migration, restore the backup taken before the update, then set `IMAGE_TAG` to
 the full 40-character sha of the previous commit.
+
+Base images (`node:24-alpine` in both Dockerfiles, `postgres` and `mailpit` in the compose file) are
+pinned by digest, with their tag in a comment, so a rebuild never picks up an image nobody
+reviewed. To take a new one, read the digest of its tag and replace it, in its own pull request:
+
+```sh
+docker buildx imagetools inspect node:24-alpine --format '{{json .Manifest.Digest}}'
+```

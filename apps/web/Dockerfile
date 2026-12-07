@@ -4,7 +4,10 @@
 # API_INTERNAL_URL is required: `next build` freezes the /api rewrite target into
 # the build, so it cannot be changed when the container starts.
 
-FROM node:24-alpine AS build
+# Base images are pinned by the digest of their multi-arch index, named in a comment
+# above each FROM (infra/RUNBOOK.md, section 9, says how to update them).
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 ENV PNPM_HOME=/pnpm COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
@@ -24,7 +27,8 @@ ARG API_INTERNAL_URL
 # created when the app has none yet, so the COPY below always has a source.
 RUN pnpm --filter @etabli/web build && mkdir -p apps/web/public
 
-FROM node:24-alpine
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 

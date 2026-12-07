@@ -80,7 +80,8 @@ services:
         condition: service_started
 
   postgres:
-    image: postgres:17
+    # postgres:17, pinned by the digest of its multi-arch index (RUNBOOK.md, section 9).
+    image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     restart: unless-stopped
     # Its entrypoint drops from root to the postgres user itself: no capability is
     # dropped, but nothing may gain privileges again afterwards.
@@ -99,7 +100,8 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.34
+    # axllent/mailpit:v1.34, pinned by digest.
+    image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
     security_opt: ['no-new-privileges:true']
     environment:
