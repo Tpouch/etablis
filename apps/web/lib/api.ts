@@ -1,3 +1,4 @@
+import { type ApiIssue, apiErrorSchema } from '@etabli/shared/errors'
 import type { ZodType } from 'zod'
 
 import { apiInternalUrl } from './api-internal-url'
@@ -11,14 +12,20 @@ export type ApiInit = Omit<RequestInit, 'method' | 'body'>
 
 export type ApiMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-/** A non-2xx answer other than 404. `body` is the parsed JSON, or the text if it is not JSON. */
+/**
+ * A non-2xx answer other than 404. `body` is the parsed JSON, or the text if it is not JSON;
+ * `issues` lists the rejected fields of an `invalid_request`, and is empty otherwise.
+ */
 export class ApiError extends Error {
+  readonly issues: readonly ApiIssue[]
+
   constructor(
     readonly status: number,
     readonly body: unknown,
   ) {
     super(`API request failed with status ${String(status)}`)
     this.name = 'ApiError'
+    this.issues = apiErrorSchema.safeParse(body).data?.issues ?? []
   }
 }
 

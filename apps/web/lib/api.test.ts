@@ -64,6 +64,27 @@ describe('apiGet', () => {
     expect(error).toMatchObject({ status: 500, body: { message: 'Erreur' } })
   })
 
+  it('reads the issues of an invalid request', async () => {
+    const issues = [{ path: ['commune'], message: 'Indiquez la commune des travaux.' }]
+    const body = { error: 'invalid_request', issues }
+    fetchMock.mockResolvedValue(jsonResponse(400, body))
+
+    const error = await apiGet('/api/public/sites/a', siteSchema).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ status: 400, body, issues })
+  })
+
+  it.each([
+    ['another error', { error: 'bad_origin' }],
+    ['a body off the contract', { code: 'INVALID_EMAIL', message: 'Invalid email' }],
+  ])('has no issues for %s', async (_label, body) => {
+    fetchMock.mockResolvedValue(jsonResponse(403, body))
+
+    const error = await apiGet('/api/public/sites/a', siteSchema).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ status: 403, body, issues: [] })
+  })
+
   it('throws when the body fails the schema', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { slug: 42 }))
 
