@@ -1,0 +1,36 @@
+# Local services for `pnpm dev`. The fixed project name makes every git worktree
+# share one Postgres and one Mailpit instead of fighting over the ports.
+# Secrets come from the root .env file.
+name: etabli
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: etabli
+      POSTGRES_USER: etabli
+      # Required: generated into the root .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U etabli -d etabli']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    volumes:
+      - mailpit-data:/data
+
+volumes:
+  postgres-data:
+  mailpit-data:

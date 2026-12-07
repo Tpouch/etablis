@@ -7,6 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "pnpm services:up && pnpm -r --parallel dev",
+    "services:up": "docker compose --env-file .env -f infra/docker-compose.dev.yml up -d --wait",
+    "services:down": "docker compose --env-file .env -f infra/docker-compose.dev.yml down",
     "lint": "prettier --check . && pnpm -r --parallel lint",
     "format": "prettier --write .",
     "typecheck": "pnpm -r --parallel typecheck",
