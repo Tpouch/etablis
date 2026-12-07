@@ -1,7 +1,7 @@
 import type { Accent, Budget, ContactPreference, QuoteStatus, Timeframe } from './enums'
 
-/** Non-breaking space: keeps "2 000 €" on one line. */
-const NBSP = '\u00A0'
+/** Non-breaking space: keeps "2 000 €" on one line. The one space used in French numbers. */
+export const NBSP = '\u00A0'
 
 /** Status badge component (Figma 5:100). */
 export const STATUS_LABELS: Record<QuoteStatus, string> = {

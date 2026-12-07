@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { NBSP } from './labels'
+
 /**
  * French mobile or landline number, national (`06 12 34 56 78`) or international (`+33 6…`).
  * Separators are a space, a non-breaking space, a dot or a hyphen; never a line break or a tab.
@@ -8,8 +10,9 @@ export const PHONE_PATTERN = /^(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}
 
 const REQUIRED = 'Ce champ est obligatoire.'
 
+/** `2000` → `2 000`, grouped with the same non-breaking space as the labels (ICU uses U+202F). */
 function formatCount(count: number): string {
-  return count.toLocaleString('fr-FR')
+  return count.toLocaleString('fr-FR').replaceAll('\u202F', NBSP)
 }
 
 /** A trimmed free-text field of `min` to `max` characters, with French error messages. */

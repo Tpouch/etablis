@@ -19,7 +19,7 @@ describe('textField', () => {
 
   it('explains a value that is too long, with French digit grouping', () => {
     expect(firstMessage(schema.safeParse('a'.repeat(2001)))).toBe(
-      'Saisissez au plus 2\u202F000 caractères.',
+      'Saisissez au plus 2\u00A0000 caractères.',
     )
   })
 
