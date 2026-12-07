@@ -167,26 +167,31 @@ docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{en
 The second command must show only the `$remote_addr` line, never `$proxy_add_x_forwarded_for`. The
 third must list only the Nginx Proxy Manager container and `web`.
 
-## 6. First seed (pending)
+## 6. Seed the template businesses
 
-**Pending:** the api image does not ship the seed of the template businesses
-(`menuiserie-lambert`, `morel-paysage`) yet. It is added to the image, with its command here, once
-the seed task is merged. Until then the production database starts empty.
+The api image ships the seed of the two template businesses (`menuiserie-lambert`,
+`morel-paysage`), which demo instances copy. Run it once the stack is healthy after the first
+deploy; it is the production `pnpm db:seed`:
+
+```sh
+docker compose -p <project> exec api node dist/seed/run.js
+```
+
+Running it again resets the templates to their original content (rows and photos) and touches no
+other business, so it is also how to repair them.
 
 ## 7. Monitoring (Uptime Kuma)
 
 Add these HTTP monitors to the public status page:
 
-| Monitor      | URL                                      | Check                   |
-| ------------ | ---------------------------------------- | ----------------------- |
-| API          | `https://etabli.devgoblin.fr/api/health` | keyword `"status":"ok"` |
-| Product site | `https://etabli.devgoblin.fr/`           | status 200              |
+| Monitor          | URL                                              | Check                   |
+| ---------------- | ------------------------------------------------ | ----------------------- |
+| API              | `https://etabli.devgoblin.fr/api/health`         | keyword `"status":"ok"` |
+| Product site     | `https://etabli.devgoblin.fr/`                   | status 200              |
+| Showcase website | `https://menuiserie-lambert.etabli.devgoblin.fr` | status 200              |
 
-Turn on the certificate expiry notification on one of them.
-
-**Pending, with the seed (section 6):** a third monitor on a showcase website,
-`https://menuiserie-lambert.etabli.devgoblin.fr`, status 200. It can only pass once the template
-businesses exist.
+Turn on the certificate expiry notification on one of them. The showcase monitor passes once the
+template businesses are seeded (section 6).
 
 ## 8. Backups
 
