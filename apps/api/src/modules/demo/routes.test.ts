@@ -255,6 +255,26 @@ describe('demo routes', () => {
       expect((await instanceOf(body.key)).leftAt).toBeNull()
     })
 
+    it('keeps a demo used in the workspace alive, however long ago it looked left or idle', async () => {
+      const { deps, start, get, post } = await setup()
+      const { body, cookie } = await start()
+      // The page-close signal fired, e.g. on the way to the showcase site and back.
+      await post('/api/demo/leave', cookie, { 'content-type': 'text/plain' })
+      // And it looked idle for 3 hours.
+      await db
+        .update(demoInstance)
+        .set({ lastSeenAt: new Date(Date.now() - 3 * 60 * 60 * 1000) })
+        .where(eq(demoInstance.key, body.key))
+
+      expect((await get('/api/app/requests', cookie)).statusCode).toBe(200)
+
+      expect((await instanceOf(body.key)).leftAt).toBeNull()
+      expect((await instanceOf(body.key)).lastSeenAt.getTime()).toBeGreaterThan(Date.now() - 60_000)
+      const later = new Date(Date.now() + 16 * 60 * 1000)
+      expect(await sweepInstances({ ...deps, now: () => later })).toBe(0)
+      expect((await instanceOf(body.key)).endedAt).toBeNull()
+    })
+
     it('refuses a page of another origin', async () => {
       const { start, post } = await setup()
       const { body, cookie } = await start()
