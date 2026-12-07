@@ -1,5 +1,6 @@
-# Private project docs (kept local)
-docs/
+# Private project docs (kept local), except ADRs
+docs/*
+!docs/adr/
 INSTRUCTION.md
 
 # Dependencies
