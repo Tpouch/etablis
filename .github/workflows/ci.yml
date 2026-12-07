@@ -54,6 +54,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      # Permissive licences only, plus the exceptions approved by docs/adr/0003.
+      - run: pnpm licences:check
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Point the API tests at the Postgres service
