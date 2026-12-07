@@ -4,7 +4,10 @@
 # API_INTERNAL_URL is required: `next build` freezes the /api rewrite target into
 # the build, so it cannot be changed when the container starts.
 
-FROM node:24-alpine AS build
+# Base images are pinned by the digest of their multi-arch index, named in a comment
+# above each FROM (infra/RUNBOOK.md, section 9, says how to update them).
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 ENV PNPM_HOME=/pnpm COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
@@ -24,7 +27,8 @@ ARG API_INTERNAL_URL
 # created when the app has none yet, so the COPY below always has a source.
 RUN pnpm --filter @etabli/web build && mkdir -p apps/web/public
 
-FROM node:24-alpine
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
@@ -33,8 +37,10 @@ COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build /repo/apps/web/public ./apps/web/public
 # Next 16 writes at runtime only to .next/cache (fetch cache, optimized images) and
-# .next/server/route-cache (regenerated ISR pages, seeded from the build output).
-# Those two belong to the runtime user; the compiled server code stays root-owned.
+# .next/server/route-cache (pages it copies from the prerendered build output on first
+# read, then regenerates). The build leaves both empty: the production compose file
+# mounts a tmpfs on each, and these directories serve a plain `docker run`. They belong
+# to the runtime user; the compiled server code stays root-owned.
 RUN mkdir -p apps/web/.next/cache apps/web/.next/server/route-cache \
     && chown -R node:node apps/web/.next/cache apps/web/.next/server/route-cache
 

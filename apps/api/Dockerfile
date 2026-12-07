@@ -3,8 +3,13 @@
 #   docker build -f apps/api/Dockerfile -t etabli-api .
 # On start it applies the pending migrations, then serves the API on port 4000.
 # Uploaded files live in /data/storage: mount a volume there.
+# `node dist/seed/run.js` seeds the template businesses; build.mjs puts their photos
+# in dist/seed/photos, so they ship with the bundle.
 
-FROM node:24-alpine AS base
+# Base images are pinned by the digest of their multi-arch index, named in a comment
+# above each FROM (infra/RUNBOOK.md, section 9, says how to update them).
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
 ENV PNPM_HOME=/pnpm COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
@@ -28,7 +33,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter @etabli/api \
     && rm -r apps/api/node_modules/@etabli
 
-FROM node:24-alpine
+# node:24-alpine
+FROM node@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 ENV NODE_ENV=production PORT=4000 STORAGE_DIR=/data/storage
 WORKDIR /app/apps/api
 

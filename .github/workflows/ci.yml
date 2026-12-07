@@ -54,6 +54,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      # Permissive licences only, plus the exceptions approved by docs/adr/0003.
+      - run: pnpm licences:check
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Point the API tests at the Postgres service
@@ -62,33 +64,118 @@ jobs:
       - run: pnpm -r build
 
   images:
-    name: Build the ${{ matrix.image }} image
+    name: Build and smoke-test the images
     # Builds the production images without pushing them, so a broken Dockerfile or
     # a dependency that only fails in the container shows up before main.
     # docker-publish.yml builds and pushes the same images after main's ci passes.
+    # Both images are then run with the production compose file, hardening included,
+    # Postgres and Mailpit. Nothing is deployed.
     runs-on: ubuntu-latest
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: web
-            build-args: API_INTERNAL_URL=http://api:4000
-          - image: api
-            build-args: ''
+    defaults:
+      run:
+        # GitHub's `bash` adds -o pipefail, so a failing command is never hidden by a pipe.
+        shell: bash
+
+    env:
+      COMPOSE_FILE: infra/docker-compose.prod.yml
+      IMAGE_TAG: ci
+      ROOT_DOMAIN: etabli.test
+      INTERNAL_SUBNET: 172.30.42.0/24
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
 
+      # First, so that every later step, the logs on failure included, can read the
+      # compose file, which requires them.
+      - name: Generate throwaway secrets
+        run: |
+          for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET REVALIDATE_SECRET; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # Each image is loaded into Docker under the name the compose file runs.
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/${{ matrix.image }}/Dockerfile
-          build-args: ${{ matrix.build-args }}
-          push: false
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          file: apps/web/Dockerfile
+          build-args: API_INTERNAL_URL=http://api:4000
+          load: true
+          tags: ghcr.io/tpouch/etablis-web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: ghcr.io/tpouch/etablis-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Start the stack
+        run: |
+          # The network web shares with Nginx Proxy Manager in production.
+          docker network create etabli-edge
+          # Healthy means the API applied the migrations, then answered on /api/health,
+          # and web answered on /.
+          docker compose up --detach --wait --wait-timeout 180
+
+      - name: Load sharp in the api image
+        run: |
+          docker compose exec -T api node -e "
+            import('sharp').then(({ default: sharp }) =>
+              console.log('sharp', sharp.versions.sharp, 'libvips', sharp.versions.vips))"
+
+      - name: Seed twice from the api image
+        run: |
+          counts() {
+            docker compose exec -T postgres psql -U etabli -d etabli -tAc "select
+              (select count(*) from organization),
+              (select count(*) from project_photo),
+              (select count(*) from quote_request)"
+            docker compose exec -T api find /data/storage -type f | wc -l
+          }
+          docker compose exec -T api node dist/seed/run.js
+          first=$(counts)
+          docker compose exec -T api node dist/seed/run.js
+          second=$(counts)
+          echo "Organizations|project photos|requests, then stored files:"
+          echo "first run:  $first"
+          echo "second run: $second"
+          # The two template businesses, and a second run that changes nothing.
+          test "$(echo "$first" | head -n 1 | cut -d '|' -f 1)" = 2
+          test "$first" = "$second"
+
+      # After the seed, so the pages and the photo exist. Sent from a container on
+      # etabli-edge, as Nginx Proxy Manager does: web publishes no port.
+      - name: Request web as Nginx Proxy Manager would
+        run: |
+          PHOTO_PATH=$(docker compose exec -T postgres psql -U etabli -d etabli -tAc "select
+            '/api/files/public/' || substr(hero_photo_key, length('orgs/') + 1)
+            from site_settings where hero_photo_key is not null limit 1")
+          export PHOTO_PATH
+          docker run --rm -i --network etabli-edge -e ROOT_DOMAIN -e PHOTO_PATH \
+            "ghcr.io/tpouch/etablis-web:$IMAGE_TAG" node --input-type=module - \
+            < infra/smoke-requests.mjs
+
+      # Last: the requests above made web write its caches.
+      - name: Check that nothing wrote to a read-only filesystem
+        run: |
+          if docker compose logs | grep -iE 'EROFS|read-only file system'; then
+            echo "A service wrote outside its writable mounts."
+            exit 1
+          fi
+
+      - name: Show the logs of the smoke test
+        if: failure()
+        run: docker compose logs || true

@@ -28,3 +28,7 @@ the web tests.
 
 - These packages must stay unmodified. Patching or vendoring one of them needs a new decision.
 - Any other copyleft or non-permissive licence still needs the owner's approval before it is added.
+- "Dev only" means the package never ships. The devDependencies of `apps/api` and `apps/web` count
+  as shipped, because esbuild and Next bundle whatever the code imports, so `axe-core` may reach
+  them only through `vitest-axe`. The root and tooling devDependencies stay development-only.
+  `pnpm licences:check` enforces this list and this rule in CI.

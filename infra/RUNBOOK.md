@@ -9,15 +9,18 @@ file: secrets live in the stack's env file on the server only.
 
 | Service    | Image                                     | Reachable from                               |
 | ---------- | ----------------------------------------- | -------------------------------------------- |
-| `web`      | `ghcr.io/tpouch/etablis-web:<tag>`        | Nginx Proxy Manager (proxy network, `:3000`) |
+| `web`      | `ghcr.io/tpouch/etablis-web:<tag>`        | Nginx Proxy Manager (`etabli-edge`, `:3000`) |
 | `api`      | `ghcr.io/tpouch/etablis-api:<tag>`        | `web` only, through its `/api` rewrite       |
 | `postgres` | `postgres:17`                             | `api` only                                   |
 | `mailpit`  | `axllent/mailpit` (SMTP and UI, internal) | `api` only                                   |
 
-- Only `web` is published, on `127.0.0.1:3000` (loopback, for checks from the server) and on the
-  proxy network shared with Nginx Proxy Manager. Nothing else listens outside Docker.
+- No service publishes a port. Only `web` is reachable from outside the stack, on `etabli-edge`,
+  a network it shares with Nginx Proxy Manager and nothing else (section 5).
+- Checks from the server run inside the containers, with `docker compose exec` (section 4).
 - The `api` container applies pending migrations, then starts. Uploaded files live in the `storage`
   volume, the database in `pgdata`, the demo mailbox in `mailpit`.
+- `web` and `api` run on a read-only root filesystem. They write only to `/tmp` and, for `web`,
+  Next's caches (tmpfs, emptied when the container restarts), and for `api` the `storage` volume.
 - `.github/workflows/docker-publish.yml` publishes both images after `ci` passes on `main`, tagged
   with the commit sha and `latest`. The web image is built with `API_INTERNAL_URL=http://api:4000`:
   `next build` freezes that target, so the API service must keep the name `api`.
@@ -51,8 +54,6 @@ variables, never a committed file):
 
 - `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `REVALIDATE_SECRET`: one `openssl rand -hex 32` each.
   The API refuses to start with a placeholder or a secret shorter than 32 characters.
-- `PROXY_NETWORK` and `PROXY_IP`: the Docker network Nginx Proxy Manager is attached to, and the
-  static address it has on it (section 5 sets both up).
 - `INTERNAL_SUBNET`: a private range that no other Docker network on the host uses (check with
   `docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'`).
   The stack creates this network with `internal: true`: the API, Postgres and Mailpit have no
@@ -60,10 +61,10 @@ variables, never a committed file):
 - `IMAGE_TAG`: `latest`, or the full 40-character commit sha of a published image, to pin a
   version (and to roll back).
 
-The compose file builds the API's `TRUST_PROXY` from `INTERNAL_SUBNET` and `PROXY_IP`, and
-nothing wider: the API takes the visitor's address from `X-Forwarded-For` only through these two
-hops (Nginx Proxy Manager, then `web`), and the per-IP rate limits depend on it. Every required
-value must be set: Compose refuses to start the stack while one is empty.
+The compose file sets the API's `TRUST_PROXY` to `INTERNAL_SUBNET` and nothing wider: the API
+takes the visitor's address from `X-Forwarded-For` only when the request comes from `web`, and the
+per-IP rate limits depend on it (section 5 explains the whole chain). Every required value must be
+set: Compose refuses to start the stack while one is empty.
 
 ## 4. Deploy the stack
 
@@ -81,41 +82,55 @@ registry login with a token limited to `read:packages`.
 Both use their own Compose project name. Find it with `docker compose ls`; the commands below call
 it `<project>`.
 
-Check from the server once the stack is healthy:
+Check from the server once the stack is healthy, after every deploy:
 
 ```sh
-curl -s http://127.0.0.1:3000/api/health   # {"status":"ok"}
+docker compose -p <project> exec web wget -qO- http://127.0.0.1:3000/api/health  # {"status":"ok"}
+docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{end}}'
+docker inspect -f '{{.Name}}: {{range $net, $_ := .NetworkSettings.Networks}}{{$net}} {{end}}' \
+  $(docker compose -p <project> ps -q api web)
 ```
+
+- The first goes through `web`'s `/api` rewrite to the API.
+- The second must list only the Nginx Proxy Manager container and `web`: any other container on
+  `etabli-edge` could fake the visitor addresses the API rate-limits (section 5).
+- The third must show `api` on `<project>_internal` only, and `web` on `<project>_internal` and
+  `etabli-edge` only (`{{json .NetworkSettings.Networks}}` gives the details). The case to watch
+  is Coolify, which can attach every container of a resource to its own per-resource network and
+  to its proxy's: the API would then be reachable without going through `web`, and `web` from
+  containers other than Nginx Proxy Manager. Detach those networks, or deploy with Portainer.
 
 ## 5. Proxy host (Nginx Proxy Manager)
 
-Nginx Proxy Manager needs a static address on the proxy network, because the API trusts that one
-address and not the whole network. Create the network with an explicit subnet, once:
+`web` sits on `etabli-edge`, a network it shares with Nginx Proxy Manager and **nothing else**.
+Create it once, before the first deploy:
 
 ```sh
-docker network create --subnet 172.30.43.0/24 proxy
+docker network create etabli-edge
 ```
 
-Then attach Nginx Proxy Manager to it with a fixed address, in its own stack:
+Then attach Nginx Proxy Manager to it, in its own stack, next to the networks it already has. A
+static `ipv4_address` is no longer needed on any of them:
 
 ```yaml
 services:
   app:
     networks:
-      proxy:
-        ipv4_address: 172.30.43.2
+      default: {} # keep every network it is already on
+      etabli-edge: {}
 networks:
-  proxy:
+  etabli-edge:
     external: true
 ```
 
-In this example, `PROXY_NETWORK=proxy` and `PROXY_IP=172.30.43.2`.
+Attach no other container to `etabli-edge`: Next's `/api` rewrite forwards `X-Forwarded-For` as
+it receives it, so anything that can reach `web:3000` could pick the address the API rate-limits.
 
 One proxy host serves both the product and every showcase site:
 
 - **Details**: domain names `etabli.devgoblin.fr` and `*.etabli.devgoblin.fr`, scheme `http`,
-  forward hostname `web`, port `3000`. Leave **Cache Assets** off (Next sets its own cache headers).
-  **Block Common Exploits** can stay on.
+  forward hostname `etabli-web` (the alias `web` has on `etabli-edge`), port `3000`. Leave
+  **Cache Assets** off (Next sets its own cache headers). **Block Common Exploits** can stay on.
 - **SSL**: the wildcard certificate, **Force SSL**, **HTTP/2 Support**, **HSTS Enabled** and
   **HSTS Subdomains**.
 - **Advanced**: replace the default location, because Nginx Proxy Manager's default _appends_ the
@@ -134,36 +149,51 @@ One proxy host serves both the product and every showcase site:
   }
   ```
 
-Both halves are needed: this overwrite, and an API that trusts only `PROXY_IP` and the internal
-network (section 3). Check the result:
+The visitor's address reaches the API's rate limits through three links, and each one is needed:
+
+1. Nginx Proxy Manager overwrites `X-Forwarded-For` with the address of the connection.
+2. Only Nginx Proxy Manager can reach `web`: `etabli-edge` holds nothing else, and `web`
+   publishes no port.
+3. `web` passes the header on unchanged: the `/api` rewrite forwards it as it is, and the web
+   server's own calls relay the visitor's `X-Forwarded-For` (read with `next/headers`). The API
+   trusts it only from the internal network, where `web` is its one hop (section 3).
+
+Check the result:
 
 ```sh
 curl -sI https://etabli.devgoblin.fr | grep -i strict-transport-security
 docker exec <npm container> grep -n 'X-Forwarded-For' /data/nginx/proxy_host/<id>.conf
+docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{end}}'
 ```
 
-The second command must show only the `$remote_addr` line, never `$proxy_add_x_forwarded_for`.
+The second command must show only the `$remote_addr` line, never `$proxy_add_x_forwarded_for`. The
+third must list only the Nginx Proxy Manager container and `web`.
 
-## 6. First seed (pending)
+## 6. Seed the template businesses
 
-**Pending:** the api image does not ship the seed of the template businesses
-(`menuiserie-lambert`, `morel-paysage`) yet. It is added to the image, with its command here, once
-the seed task is merged. Until then the production database starts empty.
+The api image ships the seed of the two template businesses (`menuiserie-lambert`,
+`morel-paysage`), which demo instances copy. Run it once the stack is healthy after the first
+deploy; it is the production `pnpm db:seed`:
+
+```sh
+docker compose -p <project> exec api node dist/seed/run.js
+```
+
+Running it again resets the templates to their original content (rows and photos) and touches no
+other business, so it is also how to repair them.
 
 ## 7. Monitoring (Uptime Kuma)
 
 Add these HTTP monitors to the public status page:
 
-| Monitor      | URL                                      | Check                   |
-| ------------ | ---------------------------------------- | ----------------------- |
-| API          | `https://etabli.devgoblin.fr/api/health` | keyword `"status":"ok"` |
-| Product site | `https://etabli.devgoblin.fr/`           | status 200              |
+| Monitor          | URL                                              | Check                   |
+| ---------------- | ------------------------------------------------ | ----------------------- |
+| API              | `https://etabli.devgoblin.fr/api/health`         | keyword `"status":"ok"` |
+| Product site     | `https://etabli.devgoblin.fr/`                   | status 200              |
+| Showcase website | `https://menuiserie-lambert.etabli.devgoblin.fr` | status 200              |
 
-Turn on the certificate expiry notification on one of them.
-
-**Pending, with the seed (section 6):** a third monitor on a showcase website,
-`https://menuiserie-lambert.etabli.devgoblin.fr`, status 200. It can only pass once the template
-businesses exist.
+Turn on the certificate expiry notification on one of them. The showcase monitor passes once the
+template businesses are seeded (section 6).
 
 ## 8. Backups
 
@@ -216,3 +246,30 @@ Each merge to `main` publishes new `latest` images. Redeploy the stack (Coolify 
 the images again); the API applies new migrations when it starts. Migrations only go forward: to
 roll back across a migration, restore the backup taken before the update, then set `IMAGE_TAG` to
 the full 40-character sha of the previous commit.
+
+Base images (`node:24-alpine` in both Dockerfiles, `postgres` and `mailpit` in the compose file) are
+pinned by digest, with their tag in a comment, so a rebuild never picks up an image nobody
+reviewed. To take a new one, read the digest of its tag and replace it, in its own pull request:
+
+```sh
+docker buildx imagetools inspect node:24-alpine --format '{{json .Manifest.Digest}}'
+```
+
+### Migrating from the `proxy` network
+
+Stacks deployed before `etabli-edge` reached `web` over the shared `proxy` network, trusted Nginx
+Proxy Manager's static address (`PROXY_IP`) and published `web` on the loopback port (`WEB_PORT`).
+To move one, in this order:
+
+1. Create the network: `docker network create etabli-edge`.
+2. Attach Nginx Proxy Manager to it (section 5) and redeploy its stack. This recreates its
+   container, so every site it serves is down for a few seconds. Its `ipv4_address` on `proxy` can
+   go at the same time.
+3. Deploy the new version of this stack. The proxy host keeps working: on `etabli-edge`, `web`
+   still answers to its service name.
+4. Check the networks with the commands of section 4: only Nginx Proxy Manager and `web` on
+   `etabli-edge`, and `api` on the internal network only.
+5. In the proxy host, set the forward hostname to `etabli-web` (section 5).
+6. Remove `PROXY_NETWORK`, `PROXY_IP` and `WEB_PORT` from the stack's environment: nothing reads
+   them any more. Keep the `proxy` network if other stacks use it.
+7. Seed the template businesses (section 6), then add the showcase monitor (section 7).
