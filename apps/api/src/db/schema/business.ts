@@ -47,7 +47,8 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 /**
  * A storage key lives under its own organization's prefix, `orgs/<organization_id>/`, so a row can
  * never point at another business's file. A copied row must get its key rewritten.
- * `starts_with`, not `LIKE`: an `_` or `%` in an id would be a wildcard.
+ * `starts_with`, not `LIKE`: an `_` or `%` in an id would be a wildcard. Only the prefix is checked
+ * here: the rest of the key (`public|private`, no `..`) is enforced by the storage adapters.
  */
 const keyInOrganization = (name: string, key: PgColumn, organizationId: PgColumn) =>
   check(name, sql`${key} IS NULL OR starts_with(${key}, 'orgs/' || ${organizationId} || '/')`)
