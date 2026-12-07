@@ -39,6 +39,12 @@ describe('parseShowcaseHost', () => {
     expect(parseShowcaseHost(host, root)).toEqual({ kind: 'invalid' })
   })
 
+  it.each(['', '  ', '.', ':3000'])('throws on the empty root domain %j', (root) => {
+    expect(() => parseShowcaseHost('lambert.localhost', root)).toThrow(
+      'parseShowcaseHost needs a root domain',
+    )
+  })
+
   it('accepts a 63-character slug', () => {
     const slug = 'a'.repeat(63)
     expect(parseShowcaseHost(`${slug}.localhost`, 'localhost')).toEqual({ kind: 'showcase', slug })

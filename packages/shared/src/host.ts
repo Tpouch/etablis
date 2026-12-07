@@ -16,6 +16,10 @@ function normalizeHost(host: string): string {
 export function parseShowcaseHost(host: string, rootDomain: string): ShowcaseHost {
   const hostname = normalizeHost(host)
   const root = normalizeHost(rootDomain)
+  if (root === '') {
+    // A missing ROOT_DOMAIN is a configuration error: with an empty root, any host would match.
+    throw new Error('parseShowcaseHost needs a root domain')
+  }
 
   if (hostname === root || hostname === `www.${root}`) {
     return { kind: 'root' }
