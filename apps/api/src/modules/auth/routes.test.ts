@@ -4,7 +4,7 @@ import { createTestApp } from '../../../test/app'
 import { cookieHeader } from '../../../test/auth'
 import { getTestDb, truncateAll } from '../../../test/db'
 import { CLIENT_IP_HEADER } from '../../auth/auth'
-import { createCredentialUser } from '../../auth/users'
+import { createCredentialUser, signIn as signInOnServer } from '../../auth/users'
 import { session as sessionTable } from '../../db/schema'
 
 const credentials = { email: 'julien@lambert.example', password: randomUUID() }
@@ -62,6 +62,20 @@ describe('auth routes', () => {
     await createCredentialUser(deps, { ...credentials, password: randomUUID(), name: 'Julien' })
 
     expect((await signIn()).statusCode).toBe(401)
+  })
+
+  it('signs a user in on the server with a cookie the routes accept', async () => {
+    const { app, deps } = await setup()
+    const { userId } = await createCredentialUser(deps, { ...credentials, name: 'Julien' })
+
+    const { setCookie } = await signInOnServer(deps, credentials.email, credentials.password)
+
+    const session = await app.inject({
+      method: 'GET',
+      url: '/api/auth/get-session',
+      headers: { cookie: cookieHeader(setCookie) },
+    })
+    expect(session.json()).toMatchObject({ user: { id: userId } })
   })
 
   it('gives Better Auth the client IP Fastify trusts, whatever the client claims', async () => {

@@ -42,3 +42,19 @@ export async function createCredentialUser(
   }
   return { userId: created.id }
 }
+
+/**
+ * Signs a user in from the server, e.g. right after creating a demo instance.
+ * Returns the `Set-Cookie` headers to forward to the browser.
+ */
+export async function signIn(
+  deps: Pick<AppDeps, 'auth'>,
+  email: string,
+  password: string,
+): Promise<{ setCookie: string[] }> {
+  const { headers } = await deps.auth.api.signInEmail({
+    body: { email, password },
+    returnHeaders: true,
+  })
+  return { setCookie: headers.getSetCookie() }
+}
