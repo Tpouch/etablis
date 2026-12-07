@@ -23,7 +23,7 @@ function multipart(parts: Part[]): string {
 }
 
 async function createUploadApp() {
-  const { app } = await createTestApp()
+  const { app, deps } = await createTestApp()
   app.post('/api/test/upload', async (request) => {
     const fields: { name: string; truncated: boolean }[] = []
     for await (const part of request.parts()) {
@@ -36,7 +36,10 @@ async function createUploadApp() {
     app.inject({
       method: 'POST',
       url: '/api/test/upload',
-      headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` },
+      headers: {
+        origin: deps.env.PUBLIC_ORIGIN,
+        'content-type': `multipart/form-data; boundary=${BOUNDARY}`,
+      },
       payload: multipart(parts),
     })
 }
@@ -126,18 +129,32 @@ describe('buildApp', () => {
   })
 
   it('names client errors raised by Fastify after their status', async () => {
-    const { app } = await createTestApp()
+    const { app, deps } = await createTestApp()
     app.post('/api/test/echo', (request) => request.body)
 
     const response = await app.inject({
       method: 'POST',
       url: '/api/test/echo',
-      headers: { 'content-type': 'application/x-unknown' },
+      headers: { origin: deps.env.PUBLIC_ORIGIN, 'content-type': 'application/x-unknown' },
       payload: 'x',
     })
 
     expect(response.statusCode).toBe(415)
     expect(response.json()).toMatchObject({ error: 'unsupported_media_type' })
+  })
+
+  it('refuses a state-changing request from another origin', async () => {
+    const { app } = await createTestApp()
+    app.post('/api/app/x', () => ({ ok: true }))
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/app/x',
+      headers: { origin: 'http://menuiserie-lambert.localhost:3000' },
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json()).toEqual({ error: 'bad_origin' })
   })
 
   it('reads the visitor address from a trusted proxy only', async () => {
