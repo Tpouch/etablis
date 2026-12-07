@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 
 const secret = z.string().min(32)
@@ -28,14 +29,27 @@ const generatedSecret = secret.refine((value) => !PLACEHOLDER.test(value), {
   error: 'Use a generated secret, not a placeholder.',
 })
 
-// No defaults in production: where the site is served and which proxies sit in
-// front of the API must be stated, and the secrets must be generated ones.
-const productionEnvSchema = envSchema.extend({
-  PUBLIC_ORIGIN: z.url({ protocol: /^https$/ }),
-  TRUST_PROXY: z.string().min(1),
-  BETTER_AUTH_SECRET: generatedSecret,
-  REVALIDATE_SECRET: generatedSecret,
-})
+// No defaults in production: where the site is served, where the other services
+// live and which proxies sit in front of the API must be stated (a localhost
+// default would fail silently in a container), and the secrets must be generated.
+const productionEnvSchema = envSchema
+  .extend({
+    PUBLIC_ORIGIN: z.url({ protocol: /^https$/ }),
+    ROOT_DOMAIN: z.string().min(1),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+    // A relative path lands in the container's working directory and vanishes on redeploy.
+    STORAGE_DIR: z.string().refine(isAbsolute, { error: 'Use an absolute path, on a volume.' }),
+    MAILPIT_API_URL: z.url(),
+    WEB_INTERNAL_URL: z.url(),
+    TRUST_PROXY: z.string().min(1),
+    BETTER_AUTH_SECRET: generatedSecret,
+    REVALIDATE_SECRET: generatedSecret,
+  })
+  // Showcase hosts are `<slug>.<ROOT_DOMAIN>` and auth trusts PUBLIC_ORIGIN: both must agree.
+  .refine((env) => new URL(env.PUBLIC_ORIGIN).hostname === env.ROOT_DOMAIN.toLowerCase(), {
+    path: ['PUBLIC_ORIGIN'],
+    error: 'The host of PUBLIC_ORIGIN must be ROOT_DOMAIN.',
+  })
 
 export type Env = z.infer<typeof envSchema>
 
