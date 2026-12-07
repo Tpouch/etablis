@@ -54,7 +54,8 @@ describe('MailpitArchive', () => {
 
     const mails = await new MailpitArchive(API, fetch).list('demo-ab2c7d')
 
-    expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/search?query=tag%3Ademo-ab2c7d`, {
+    // Newest first, and well over what a demo mailbox holds (Mailpit's default is 50).
+    expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/search?query=tag%3Ademo-ab2c7d&limit=200`, {
       method: 'GET',
       signal: expect.any(AbortSignal) as AbortSignal,
     })
