@@ -5,14 +5,44 @@ import type { Db } from '../db/client'
 import * as schema from '../db/schema'
 import type { Env } from '../env'
 
+/** The only organization endpoints the workspace calls; every other one answers 404. */
+export const ORGANIZATION_PATHS = [
+  '/organization/set-active',
+  '/organization/list',
+  '/organization/get-full-organization',
+]
+
 /**
  * Better Auth runs inside the API, under /api/auth on the web origin.
  *
- * There is no public sign-up and users cannot create organizations: accounts and
- * organizations are created by the seed and by demo instances, on the server.
- * The organization fields below are server-owned (`input: false`).
+ * There is no public sign-up and users cannot create or change organizations:
+ * accounts and organizations are created by the seed and by demo instances, on
+ * the server. The organization fields below are server-owned (`input: false`).
  */
 export function createAuth(db: Db, env: Env) {
+  const organizations = organization({
+    allowUserToCreateOrganization: false,
+    disableOrganizationDeletion: true,
+    schema: {
+      organization: {
+        additionalFields: {
+          shortName: { type: 'string', required: true, input: false },
+          trade: { type: 'string', required: true, input: false },
+          city: { type: 'string', required: true, input: false },
+          isTemplate: { type: 'boolean', required: true, defaultValue: false, input: false },
+          // The foreign key to demo_instance is added by the initial migration:
+          // Better Auth cannot reference a table it does not own.
+          demoInstanceId: { type: 'string', required: false, input: false, index: true },
+        },
+      },
+    },
+  })
+
+  // An allowlist: endpoints a plugin upgrade adds are disabled too.
+  const disabledOrganizationPaths = Object.values(organizations.endpoints)
+    .map((endpoint) => endpoint.path)
+    .filter((path) => !ORGANIZATION_PATHS.includes(path))
+
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.PUBLIC_ORIGIN,
@@ -20,24 +50,8 @@ export function createAuth(db: Db, env: Env) {
     trustedOrigins: [env.PUBLIC_ORIGIN],
     database: drizzleAdapter(db, { provider: 'pg', schema }),
     emailAndPassword: { enabled: true, disableSignUp: true },
-    plugins: [
-      organization({
-        allowUserToCreateOrganization: false,
-        schema: {
-          organization: {
-            additionalFields: {
-              shortName: { type: 'string', required: true, input: false },
-              trade: { type: 'string', required: true, input: false },
-              city: { type: 'string', required: true, input: false },
-              isTemplate: { type: 'boolean', required: true, defaultValue: false, input: false },
-              // The foreign key to demo_instance is added by the initial migration:
-              // Better Auth cannot reference a table it does not own.
-              demoInstanceId: { type: 'string', required: false, input: false, index: true },
-            },
-          },
-        },
-      }),
-    ],
+    disabledPaths: ['/sign-up/email', ...disabledOrganizationPaths],
+    plugins: [organizations],
   })
 }
 
