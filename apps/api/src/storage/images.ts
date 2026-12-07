@@ -1,4 +1,4 @@
-import { MAX_PHOTO_BYTES } from '@etabli/shared/quote-request'
+import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
 import { fileTypeFromBuffer } from 'file-type'
 import sharp from 'sharp'
 
@@ -10,7 +10,7 @@ export const LOGO_MAX_EDGE = 600
 // 50 megapixels covers phone cameras and stops a small file that decodes into a huge bitmap.
 const MAX_INPUT_PIXELS = 50_000_000
 
-const PHOTO_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const PHOTO_TYPES: ReadonlySet<string> = new Set(PHOTO_MIME_TYPES)
 // No JPEG (a logo needs transparency) and never SVG, which can carry scripts.
 const LOGO_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/webp'])
 

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { MAX_PHOTO_BYTES } from '@etabli/shared/quote-request'
+import { MAX_PHOTO_BYTES, PHOTO_MIME_TYPES } from '@etabli/shared/quote-request'
 import sharp, { type Sharp } from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { ImageTooLargeError, processImage, processLogo, UnsupportedImageError } from './images'
@@ -53,6 +53,15 @@ describe('processImage', () => {
     })
 
     expect([image.width, image.height]).toEqual([400, 200])
+  })
+
+  it.each(PHOTO_MIME_TYPES)('accepts %s, as the quote form does', async (mime) => {
+    const format = ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' } as const)[
+      mime
+    ]
+    const input = await solidImage(20, 10).toFormat(format).toBuffer()
+
+    await expect(processImage(input)).resolves.toMatchObject({ width: 20, height: 10 })
   })
 
   it('rejects HTML disguised as a JPEG', async () => {
