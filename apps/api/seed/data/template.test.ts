@@ -2,6 +2,7 @@ import { MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import { MAX_SERVICE_BULLETS, MAX_SERVICES } from '@etabli/shared/site'
 import { describe, expect, it } from 'vitest'
 import lambert from './lambert.json' with { type: 'json' }
+import morel from './morel.json' with { type: 'json' }
 import { templateBusinessSchema } from './template'
 
 type Content = typeof lambert
@@ -29,8 +30,9 @@ function errorPaths(content: unknown): string[] {
 }
 
 describe('templateBusinessSchema', () => {
-  it('accepts the seeded business', () => {
+  it('accepts the seeded businesses', () => {
     expect(errorPaths(lambert)).toEqual([])
+    expect(errorPaths(morel)).toEqual([])
   })
 
   it('refuses contact details the site form would refuse', () => {
