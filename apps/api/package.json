@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
-    "test:coverage": "vitest run --coverage --passWithNoTests"
+    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
