@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
-/** French mobile or landline number, national (`06 12 34 56 78`) or international (`+33 6…`). */
-export const PHONE_PATTERN = /^(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}$/
+/**
+ * French mobile or landline number, national (`06 12 34 56 78`) or international (`+33 6…`).
+ * Separators are a space, a non-breaking space, a dot or a hyphen; never a line break or a tab.
+ */
+export const PHONE_PATTERN = /^(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}$/
 
 const REQUIRED = 'Ce champ est obligatoire.'
 

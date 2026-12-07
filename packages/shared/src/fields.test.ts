@@ -63,6 +63,21 @@ describe('phoneSchema', () => {
   it('trims the value', () => {
     expect(phoneSchema.parse(' 06 39 98 12 34 ')).toBe('06 39 98 12 34')
   })
+
+  it('accepts non-breaking spaces as separators', () => {
+    const phone = ['06', '39', '98', '12', '34'].join('\u00A0')
+    expect(phoneSchema.safeParse(phone).success).toBe(true)
+  })
+
+  it.each([
+    ['line feeds', '\n'],
+    ['tabs', '\t'],
+    ['carriage returns', '\r'],
+  ])('rejects %s as separators', (_name, separator) => {
+    const phone = ['06', '39', '98', '12', '34'].join(separator)
+    expect(phoneSchema.safeParse(phone).success).toBe(false)
+    expect(phoneSchema.safeParse(`+33${separator}6 39 98 12 34`).success).toBe(false)
+  })
 })
 
 describe('emailSchema', () => {
