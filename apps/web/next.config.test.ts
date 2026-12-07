@@ -1,0 +1,62 @@
+// @vitest-environment node
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// Spied before the config is imported, so the developer's own .env stays out of the tests.
+const loadEnvFile = vi.hoisted(() =>
+  vi.spyOn(process, 'loadEnvFile').mockImplementation(() => undefined),
+)
+
+const { default: nextConfig } = await import('./next.config')
+// Vitest clears mocks before each test: keep the calls made while importing the config.
+const envFilesLoaded = loadEnvFile.mock.calls.map(([path]) => path)
+
+async function apiRewrite(phase: string) {
+  const rewrites = await nextConfig(phase).rewrites?.()
+  return Array.isArray(rewrites) ? rewrites[0] : rewrites
+}
+
+describe('next config', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('loads the root .env', () => {
+    expect(envFilesLoaded).toEqual([fileURLToPath(new URL('../../.env', import.meta.url))])
+  })
+
+  it('rewrites /api to API_INTERNAL_URL', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    expect(await apiRewrite(PHASE_PRODUCTION_BUILD)).toEqual({
+      source: '/api/:path*',
+      destination: 'http://api:4000/api/:path*',
+    })
+  })
+
+  it('drops a trailing slash from API_INTERNAL_URL', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000/')
+
+    expect(await apiRewrite(PHASE_PRODUCTION_BUILD)).toMatchObject({
+      destination: 'http://api:4000/api/:path*',
+    })
+  })
+
+  it.each([undefined, ''])('fails the production build when API_INTERNAL_URL is %j', (value) => {
+    vi.stubEnv('API_INTERNAL_URL', value)
+
+    // `next typegen` (pnpm typecheck) loads the config in the build phase too.
+    expect(() => nextConfig(PHASE_PRODUCTION_BUILD)).toThrow(
+      /API_INTERNAL_URL.*next typegen.*pnpm env:init/s,
+    )
+  })
+
+  it('falls back to the local API in development', async () => {
+    vi.stubEnv('API_INTERNAL_URL', undefined)
+
+    expect(await apiRewrite(PHASE_DEVELOPMENT_SERVER)).toMatchObject({
+      destination: 'http://localhost:4000/api/:path*',
+    })
+  })
+})
