@@ -19,6 +19,9 @@ services:
     image: ghcr.io/tpouch/etablis-web:${IMAGE_TAG:-latest}
     environment:
       ROOT_DOMAIN: ${ROOT_DOMAIN:?}
+      # Web relays a visitor's write to the API only when its `Origin` is this one, and the
+      # API checks the same value: required in production.
+      PUBLIC_ORIGIN: https://${ROOT_DOMAIN:?}
       # Server-side calls; the browser's /api rewrite was frozen into the image at build.
       API_INTERNAL_URL: http://api:4000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
