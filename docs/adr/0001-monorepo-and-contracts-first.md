@@ -26,9 +26,14 @@ ones everything depends on: the database schema, the migrations, the route regis
   source: both apps compile it themselves, so there is no build step to keep in sync.
 - **Bundler module resolution everywhere.** Every package uses `module: "ESNext"` and
   `moduleResolution: "Bundler"` from `tsconfig.base.json`, so imports stay extensionless across the
-  repo. The web app is bundled by Next.js. The API is bundled too, with `tsdown`, which inlines
-  `@etabli/shared` (`noExternal: /^@etabli\//`) and leaves the other dependencies external. In
-  development the API runs from source with `tsx`.
+  repo. The web app is bundled by Next.js. The API is bundled too, with esbuild, through
+  `apps/api/build.mjs`: it inlines the `@etabli/*` workspace packages and leaves every other
+  dependency of `apps/api/package.json` external. In development the API runs from source with
+  `tsx`.
+  - _Amended in Wave 1:_ this decision first named `tsdown`. Every recent `tsdown` release
+    requires Node 24.11 or later, and `engineStrict` turns that into an install failure on the
+    Node 24 releases still in use. esbuild has no such constraint, is already the engine under
+    `tsx`, and the API needs no more than one `build()` call.
 - **Shared local services.** `infra/docker-compose.dev.yml` uses the fixed project name `etabli`,
   so every worktree reuses the same Postgres and Mailpit instead of competing for their ports.
 

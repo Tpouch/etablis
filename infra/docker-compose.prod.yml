@@ -1,0 +1,102 @@
+# Production stack, deployed as a Coolify or Portainer stack (see infra/RUNBOOK.md).
+# Values come from an env file based on infra/.env.prod.example. Every `${VAR:?}`
+# is required: Compose refuses to start the stack while it is empty.
+#
+# Only `web` is reachable from outside: Nginx Proxy Manager forwards both the root
+# domain and the showcase subdomains to web:3000 over the shared proxy network,
+# and the browser reaches the API through web's /api rewrite. The API, Postgres
+# and Mailpit (SMTP and UI) stay on the internal network.
+name: etabli-prod
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+services:
+  web:
+    <<: *hardening
+    image: ghcr.io/tpouch/etablis-web:${IMAGE_TAG:-latest}
+    environment:
+      ROOT_DOMAIN: ${ROOT_DOMAIN:?}
+      # Server-side calls; the browser's /api rewrite was frozen into the image at build.
+      API_INTERNAL_URL: http://api:4000
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+    ports:
+      # Loopback only: for checks from the host, never exposed to the internet.
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    networks: [internal, proxy]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    <<: *hardening
+    image: ghcr.io/tpouch/etablis-api:${IMAGE_TAG:-latest}
+    environment:
+      # node-postgres reads the password from PGPASSWORD, so it stays out of the URL.
+      DATABASE_URL: postgres://etabli@postgres:5432/etabli
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PUBLIC_ORIGIN: https://${ROOT_DOMAIN:?}
+      ROOT_DOMAIN: ${ROOT_DOMAIN:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      # Demo mode: every email lands in Mailpit, shown in the workspace's demo mailbox.
+      SMTP_URL: smtp://mailpit:1025
+      MAILPIT_API_URL: http://mailpit:8025
+      WEB_INTERNAL_URL: http://web:3000
+      # Only the hops in front of the API: the internal network (web) and Nginx
+      # Proxy Manager's static address. A wider range would let a client spoof its
+      # X-Forwarded-For and dodge the per-IP rate limits.
+      TRUST_PROXY: ${INTERNAL_SUBNET:?},${PROXY_IP:?}
+    volumes:
+      - storage:/data/storage
+    networks: [internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: etabli
+      POSTGRES_USER: etabli
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U etabli -d etabli']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit:/data
+    networks: [internal]
+
+networks:
+  internal:
+    # No route to the outside: nothing behind web needs outbound access.
+    internal: true
+    ipam:
+      config:
+        # Fixed, so TRUST_PROXY can name it.
+        - subnet: ${INTERNAL_SUBNET:?}
+  proxy:
+    # The network Nginx Proxy Manager is attached to, with the static PROXY_IP.
+    name: ${PROXY_NETWORK:?}
+    external: true
+
+volumes:
+  pgdata:
+  storage:
+  mailpit:
