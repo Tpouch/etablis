@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+
+import { emailSchema, phoneSchema, textField } from './fields'
+
+function firstMessage(result: { error?: { issues: { message: string }[] } }): string | undefined {
+  return result.error?.issues[0]?.message
+}
+
+describe('textField', () => {
+  const schema = textField(2, 2000)
+
+  it('trims the value', () => {
+    expect(schema.parse('  Seynod  ')).toBe('Seynod')
+  })
+
+  it('explains a value that is too short, after trimming', () => {
+    expect(firstMessage(schema.safeParse(' a '))).toBe('Saisissez au moins 2 caractères.')
+  })
+
+  it('explains a value that is too long, with French digit grouping', () => {
+    expect(firstMessage(schema.safeParse('a'.repeat(2001)))).toBe(
+      'Saisissez au plus 2\u202F000 caractères.',
+    )
+  })
+
+  it('says a required value is missing', () => {
+    expect(firstMessage(textField(1, 80).safeParse('   '))).toBe('Ce champ est obligatoire.')
+    expect(firstMessage(schema.safeParse(undefined))).toBe('Ce champ est obligatoire.')
+  })
+
+  it('uses custom messages when given', () => {
+    const custom = textField(20, 30, { tooShort: 'Trop court.', tooLong: 'Trop long.' })
+    expect(firstMessage(custom.safeParse('court'))).toBe('Trop court.')
+    expect(firstMessage(custom.safeParse('a'.repeat(31)))).toBe('Trop long.')
+  })
+
+  it('allows an empty value when the minimum is 0', () => {
+    expect(textField(0, 10).parse('')).toBe('')
+  })
+})
+
+describe('phoneSchema', () => {
+  it.each([
+    '06 39 98 12 34',
+    '0639981234',
+    '06.39.98.12.34',
+    '06-39-98-12-34',
+    '+33 6 39 98 12 34',
+    '+33639981234',
+  ])('accepts %j', (phone) => {
+    expect(phoneSchema.parse(phone)).toBe(phone)
+  })
+
+  it.each(['1234', '00 39 98 12 34', '06 39 98 12', '+44 6 39 98 12 34', '06 39 98 12 34 56'])(
+    'rejects %j with a French message',
+    (phone) => {
+      expect(firstMessage(phoneSchema.safeParse(phone))).toBe(
+        'Numéro de téléphone invalide, par exemple 06 12 34 56 78.',
+      )
+    },
+  )
+
+  it('trims the value', () => {
+    expect(phoneSchema.parse(' 06 39 98 12 34 ')).toBe('06 39 98 12 34')
+  })
+})
+
+describe('emailSchema', () => {
+  it('accepts an email address', () => {
+    expect(emailSchema.parse('claire.martin@mail.example')).toBe('claire.martin@mail.example')
+  })
+
+  it.each(['claire', 'claire@', '@mail.example', ''])(
+    'rejects %j with a French message',
+    (email) => {
+      expect(firstMessage(emailSchema.safeParse(email))).toBe(
+        'Adresse email invalide, par exemple nom@exemple.fr.',
+      )
+    },
+  )
+
+  it('rejects an address longer than 254 characters', () => {
+    const email = `${'a'.repeat(64)}@${'b'.repeat(190)}.example`
+    expect(emailSchema.safeParse(email).success).toBe(false)
+  })
+})
