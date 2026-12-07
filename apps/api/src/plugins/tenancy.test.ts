@@ -17,6 +17,9 @@ async function setup() {
   }))
   app.get('/api/test/org', { preHandler: requireActiveOrg }, (request) => getOrg(request))
   app.get('/api/test/unguarded', (request) => getOrg(request))
+  // Workspace routes: one that forgets the guard, one that also declares it.
+  app.get('/api/app/x', (request) => getOrg(request))
+  app.get('/api/app/y', { preHandler: requireActiveOrg }, (request) => getOrg(request))
 
   const { userId } = await createCredentialUser(deps, { ...credentials, name: 'Julien' })
   const { setCookie } = await signIn(deps, credentials.email, credentials.password)
@@ -125,6 +128,22 @@ describe('tenancy guards', () => {
     const response = await get('/api/test/unguarded')
 
     expect(response.statusCode).toBe(500)
+  })
+
+  it('guards every workspace route, even one that forgets the guard', async () => {
+    const { deps, get, updateSession, userId } = await setup()
+
+    expect((await get('/api/app/x', {})).statusCode).toBe(401)
+    expect((await get('/api/app/x')).statusCode).toBe(403)
+
+    const organizationId = await insertOrganization(deps.db, { slug: 'menuiserie-test' })
+    await addMember(deps.db, { userId, organizationId, role: 'owner' })
+    await updateSession({ activeOrganizationId: organizationId })
+    for (const url of ['/api/app/x', '/api/app/y']) {
+      const response = await get(url)
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toMatchObject({ id: organizationId })
+    }
   })
 })
 

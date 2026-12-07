@@ -106,15 +106,18 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
  */
 const CROSS_ORIGIN_PREFIXES = ['/api/public', '/api/auth']
 
+const WORKSPACE_PREFIX = '/api/app'
+
 const isUnder = (route: string, prefix: string) =>
   route === prefix || route.startsWith(`${prefix}/`)
 
 /**
- * Declares the request properties the guards set, as `null` until they run,
- * and runs `requireSameOrigin` before every state-changing route outside the
- * cross-origin ones. It matches the route Fastify resolved, not the raw URL, so
- * an encoded spelling of the path cannot skip the check. Wrapped with
- * fastify-plugin so all of this covers every route of the API.
+ * Declares the request properties the guards set, as `null` until they run.
+ * Runs `requireSameOrigin` before every state-changing route outside the
+ * cross-origin ones, and `requireActiveOrg` before every route under /api/app.
+ * Both match the route Fastify resolved, not the raw URL, so an encoded
+ * spelling of the path cannot skip them. Wrapped with fastify-plugin so all of
+ * this covers every route of the API.
  */
 const tenancy: FastifyPluginCallback = (app, _options, done) => {
   app.decorateRequest('user', null)
@@ -127,6 +130,13 @@ const tenancy: FastifyPluginCallback = (app, _options, done) => {
     if (route === undefined || SAFE_METHODS.has(request.method)) return undefined
     if (CROSS_ORIGIN_PREFIXES.some((prefix) => isUnder(route, prefix))) return undefined
     return requireSameOrigin(request, reply)
+  })
+
+  // Every workspace route is behind the guard, even one that forgets to declare it.
+  app.addHook('preHandler', async (request, reply) => {
+    const route = request.routeOptions.url
+    if (route === undefined || !isUnder(route, WORKSPACE_PREFIX)) return undefined
+    return requireActiveOrg(request, reply)
   })
   done()
 }
