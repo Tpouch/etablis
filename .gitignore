@@ -28,6 +28,7 @@ blob-report/
 
 # Local uploads and data
 uploads/
+var/
 *.log
 
 # OS / editors
@@ -41,5 +42,6 @@ uploads/
 .turbo/
 .vercel/
 .claude/settings.local.json
+.claude/worktrees/
 graphify-out/
 .superpowers/

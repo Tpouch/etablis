@@ -48,19 +48,28 @@ the secrets.
 The Compose project is named `etabli`, so several git worktrees share the same Postgres and Mailpit.
 Stop them with `pnpm services:down`.
 
+The API integration tests run against that Postgres, never against the `etabli` database: each run
+creates its own databases (`etabli_test_<pid>_<random>_*`), migrated once and cloned for every
+Vitest worker, and drops them at the end. A run also drops those left behind by runs that died. The API's OpenAPI documentation is served at
+http://localhost:3000/api/docs.
+
+The database schema lives in `apps/api/src/db/schema/`. After changing it, generate a migration
+with `pnpm --filter @etabli/api db:generate`. The Better Auth tables (`auth.ts`) are generated from
+the auth configuration with `pnpm --filter @etabli/api auth:generate`.
+
 ## Commands
 
-| Command                            | What it does                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `pnpm env:init`                    | Create the root `.env` with generated secrets                             |
-| `pnpm dev`                         | Run local services, web and API                                           |
-| `pnpm lint`                        | Check formatting (Prettier) and run ESLint                                |
-| `pnpm format`                      | Format every file with Prettier                                           |
-| `pnpm typecheck`                   | Type-check every package                                                  |
-| `pnpm test`                        | Run the unit and integration tests (Vitest)                               |
-| `pnpm test:coverage`               | Same, with coverage reports in `*/coverage/`                              |
-| `pnpm test:e2e`                    | Run the end-to-end tests (Playwright), available once T18 lands           |
-| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations (once T02 lands) and load the demo data (once T06 lands) |
+| Command                            | What it does                                                          |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `pnpm env:init`                    | Create the root `.env` with generated secrets                         |
+| `pnpm dev`                         | Run local services, web and API                                       |
+| `pnpm lint`                        | Check formatting (Prettier) and run ESLint                            |
+| `pnpm format`                      | Format every file with Prettier                                       |
+| `pnpm typecheck`                   | Type-check every package                                              |
+| `pnpm test`                        | Run the unit and integration tests (Vitest, needs `pnpm services:up`) |
+| `pnpm test:coverage`               | Same, with coverage reports in `*/coverage/`                          |
+| `pnpm test:e2e`                    | Run the end-to-end tests (Playwright), available once T18 lands       |
+| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations and load the demo data (once T06 lands)              |
 
 ## License
 
