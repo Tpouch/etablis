@@ -208,6 +208,13 @@ export const requestDetailFixture: RequestDetail = {
       content: 'Rappeler en fin de journée, elle travaille le matin.',
       createdAt: '2026-12-07T10:15:00.000Z',
     },
+    {
+      id: 'note-0142-2',
+      // Its author's account was deleted: `author_id` is set to null.
+      authorName: null,
+      content: 'Photos reçues, prévoir le relevé sur place.',
+      createdAt: '2026-12-07T11:40:00.000Z',
+    },
   ],
   history: [
     {

@@ -65,6 +65,10 @@ describe('requestDetailFixture', () => {
     expect(requestDetailSchema.parse(requestDetailFixture)).toEqual(requestDetailFixture)
   })
 
+  it('has a note without an author, like one whose author was deleted', () => {
+    expect(requestDetailFixture.notes.some((note) => note.authorName === null)).toBe(true)
+  })
+
   it('extends the first request of the list', () => {
     expect(requestDetailFixture).toMatchObject(requestListFixture.items[0] ?? {})
   })

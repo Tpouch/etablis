@@ -59,7 +59,8 @@ export const requestDetailSchema = requestListItemSchema.extend({
   notes: z.array(
     z.object({
       id: z.string(),
-      authorName: z.string(),
+      /** `null` once the author's account is deleted: the note stays, `author_id` is set to null. */
+      authorName: z.string().nullable(),
       content: z.string(),
       createdAt: z.iso.datetime(),
     }),
