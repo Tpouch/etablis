@@ -10,6 +10,10 @@ const CHOOSE_WORK_TYPE = 'Choisissez un type de travaux.'
 
 /** Step 1. `serviceId` is `null` for "Autre projet"; `workType` keeps the title shown. */
 export const quoteWorkStepSchema = z.object({
+  /**
+   * Resolved server-side within the caller's organization; `workType` is derived from the service
+   * on the server when `serviceId` is set.
+   */
   serviceId: z.string({ error: CHOOSE_WORK_TYPE }).min(1, { error: CHOOSE_WORK_TYPE }).nullable(),
   workType: textField(1, 80, { tooShort: CHOOSE_WORK_TYPE }),
 })

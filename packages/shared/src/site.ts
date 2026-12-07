@@ -56,14 +56,25 @@ const serviceFieldsSchema = z.object({
   visible: z.boolean(),
 })
 
+function hasUniqueIds(services: { id?: string }[]): boolean {
+  const ids = services.flatMap((service) => (service.id === undefined ? [] : [service.id]))
+  return new Set(ids).size === ids.length
+}
+
 /**
  * Full replacement of a business's services; the array order is the display order.
  * A service without `id` is created; an existing service missing from the array is deleted.
  */
 export const servicesUpdateSchema = z.object({
   services: z
-    .array(serviceFieldsSchema.extend({ id: z.string().min(1).optional() }))
-    .max(MAX_SERVICES, { error: `Saisissez ${String(MAX_SERVICES)} prestations au plus.` }),
+    .array(
+      serviceFieldsSchema.extend({
+        /** Resolved server-side within the caller's organization. */
+        id: z.string().min(1).optional(),
+      }),
+    )
+    .max(MAX_SERVICES, { error: `Saisissez ${String(MAX_SERVICES)} prestations au plus.` })
+    .refine(hasUniqueIds, { error: 'Une même prestation apparaît deux fois.' }),
 })
 export type ServicesUpdate = z.infer<typeof servicesUpdateSchema>
 

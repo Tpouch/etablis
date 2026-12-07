@@ -173,6 +173,20 @@ describe('servicesUpdateSchema', () => {
     ).toBe('Saisissez 6 points au plus.')
   })
 
+  it('rejects the same service twice, in French', () => {
+    const services = [
+      { ...service('Cuisines'), id: 'svc-1' },
+      { ...service('Escaliers'), id: 'svc-1' },
+    ]
+    const result = servicesUpdateSchema.safeParse({ services })
+    expect(result.error?.issues[0]?.message).toBe('Une même prestation apparaît deux fois.')
+  })
+
+  it('accepts several new services, which have no id yet', () => {
+    const services = [service('Cuisines'), service('Escaliers')]
+    expect(servicesUpdateSchema.safeParse({ services }).success).toBe(true)
+  })
+
   it('requires a title', () => {
     const result = servicesUpdateSchema.safeParse({ services: [service(' ')] })
     expect(result.error?.issues[0]?.message).toBe('Saisissez au moins 2 caractères.')
