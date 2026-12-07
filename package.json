@@ -8,6 +8,7 @@
   },
   "scripts": {
     "env:init": "node scripts/init-env.mjs",
+    "licences:check": "node scripts/check-licences.mjs",
     "dev": "pnpm services:up && pnpm -r --parallel dev",
     "services:up": "docker compose --env-file .env -f infra/docker-compose.dev.yml up -d --wait",
     "services:down": "docker compose --env-file .env -f infra/docker-compose.dev.yml down",
