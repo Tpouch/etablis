@@ -3,6 +3,8 @@
  * Masks have a fixed length, so they do not leak the length of what they hide.
  */
 
+import { PHONE_PATTERN_SOURCE } from './fields'
+
 const BULLET = '•'
 const LONG_MASK = BULLET.repeat(5)
 const SHORT_MASK = BULLET.repeat(3)
@@ -61,4 +63,35 @@ export function maskCommune(value: string): string {
   }
   const name = trimmed.slice(0, open).trim()
   return `${maskWord(name)} (${postcode.slice(0, 2)}${SHORT_MASK})`
+}
+
+// The phone numbers the forms accept, not glued to other digits.
+const PHONE_IN_TEXT = new RegExp(String.raw`(?<!\d)${PHONE_PATTERN_SOURCE}(?!\d)`, 'g')
+
+/**
+ * Free text (a project description) with every email address and phone number in it masked, as
+ * `maskEmail` and `maskPhone` mask a field: a visitor often writes them there too.
+ */
+export function maskContactsInText(value: string): string {
+  return value
+    .split(/(\s+)/u)
+    .map(maskEmailInWord)
+    .join('')
+    .replaceAll(PHONE_IN_TEXT, (phone) => maskPhone(phone))
+}
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+
+/**
+ * A word holding an email address, masked; any other word as is. The punctuation around the
+ * address (`<claire@mail.example>,`, a dot ending the sentence) stays as written.
+ */
+function maskEmailInWord(word: string): string {
+  const chars = Array.from(word)
+  const start = chars.findIndex((char) => LETTER_OR_DIGIT.test(char))
+  const end = chars.findLastIndex((char) => LETTER_OR_DIGIT.test(char)) + 1
+  const core = chars.slice(start, end).join('')
+  const at = core.indexOf('@')
+  if (start === -1 || at <= 0 || at === core.length - 1) return word
+  return chars.slice(0, start).join('') + maskEmail(core) + chars.slice(end).join('')
 }

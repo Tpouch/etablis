@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { budgetSchema, contactPreferenceSchema, timeframeSchema } from './enums'
-import { emailSchema, phoneSchema, textField } from './fields'
+import { emailSchema, phoneSchema, singleLineField, textField } from './fields'
 
 export const MAX_QUOTE_PHOTOS = 5
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
@@ -31,7 +31,7 @@ export const quoteWorkStepSchema = z.object({
    * on the server when `serviceId` is set.
    */
   serviceId: z.string({ error: CHOOSE_WORK_TYPE }).min(1, { error: CHOOSE_WORK_TYPE }).nullable(),
-  workType: textField(1, 80, { tooShort: CHOOSE_WORK_TYPE }),
+  workType: singleLineField(1, 80, { tooShort: CHOOSE_WORK_TYPE }),
 })
 
 /** Step 2. */
@@ -39,7 +39,7 @@ export const quoteDescriptionStepSchema = z.object({
   description: textField(20, 2000, {
     tooShort: 'Décrivez votre projet en 20 caractères au moins.',
   }),
-  commune: textField(2, 80, { tooShort: 'Indiquez la commune des travaux.' }),
+  commune: singleLineField(2, 80, { tooShort: 'Indiquez la commune des travaux.' }),
 })
 
 /** Step 4 (step 3 holds the photos, sent as files next to the payload). */
@@ -57,7 +57,7 @@ export const quoteTimeframeStepSchema = z.object({
 
 /** Step 6. */
 export const quoteContactStepSchema = z.object({
-  name: textField(2, 80, { tooShort: 'Indiquez votre nom.' }),
+  name: singleLineField(2, 80, { tooShort: 'Indiquez votre nom.' }),
   email: emailSchema,
   phone: phoneSchema,
   contactPreference: contactPreferenceSchema,

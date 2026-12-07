@@ -6,7 +6,10 @@ import { NBSP } from './labels'
  * French mobile or landline number, national (`06 12 34 56 78`) or international (`+33 6…`).
  * Separators are a space, a non-breaking space, a dot or a hyphen; never a line break or a tab.
  */
-export const PHONE_PATTERN = /^(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}$/
+export const PHONE_PATTERN_SOURCE = String.raw`(?:\+33[ \u00A0]?|0)[1-9](?:[ \u00A0.-]?\d{2}){4}`
+
+/** A whole value that is a phone number; `PHONE_PATTERN_SOURCE` finds one inside text. */
+export const PHONE_PATTERN = new RegExp(`^${PHONE_PATTERN_SOURCE}$`)
 
 const REQUIRED = 'Ce champ est obligatoire.'
 
@@ -30,6 +33,20 @@ export function textField(
     .trim()
     .min(min, { error: tooShort })
     .max(max, { error: tooLong })
+}
+
+/**
+ * A `textField` that fits on one line: no line break, tab or other control character. Such a
+ * value may end up in a mail header (a subject), where a line break would start a new header.
+ */
+export function singleLineField(
+  min: number,
+  max: number,
+  messages: { tooShort?: string; tooLong?: string } = {},
+) {
+  return textField(min, max, messages).regex(/^\P{Cc}*$/u, {
+    error: 'Saisissez ce champ sur une seule ligne.',
+  })
 }
 
 export const phoneSchema = z
