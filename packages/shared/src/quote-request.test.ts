@@ -47,10 +47,13 @@ describe('quoteRequestCreateSchema', () => {
     expect(quoteRequestCreateSchema.parse(request).serviceId).toBeNull()
   })
 
-  it('rejects a filled honeypot', () => {
-    expect(messagesFor({ ...validRequest, website: 'x' }, 'website')).toEqual([
-      'Ce champ doit rester vide.',
-    ])
+  it('accepts a request without the honeypot field', () => {
+    const result = quoteRequestCreateSchema.safeParse({ ...validRequest, website: undefined })
+    expect(result.success).toBe(true)
+  })
+
+  it('lets a filled honeypot through, so the API can drop the request silently', () => {
+    expect(quoteRequestCreateSchema.parse({ ...validRequest, website: 'x' }).website).toBe('x')
   })
 
   it('rejects a request without consent', () => {

@@ -56,10 +56,11 @@ export const quoteRequestCreateSchema = z.object({
   ...quoteTimeframeStepSchema.shape,
   ...quoteContactStepSchema.shape,
   ...quoteConsentStepSchema.shape,
-  /** Honeypot: hidden from people, so only bots fill it. */
-  website: z.string({ error: 'Ce champ doit rester vide.' }).max(0, {
-    error: 'Ce champ doit rester vide.',
-  }),
+  /**
+   * Honeypot: hidden from people, so only bots fill it. Any value passes validation on purpose:
+   * the API answers a filled honeypot with a fake success and stores nothing, so bots learn nothing.
+   */
+  website: z.string().optional(),
 })
 export type QuoteRequestCreate = z.infer<typeof quoteRequestCreateSchema>
 
