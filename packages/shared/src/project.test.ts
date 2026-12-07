@@ -65,6 +65,18 @@ describe('projectUpdateSchema', () => {
     expect(projectUpdateSchema.parse({ published: false })).toEqual({ published: false })
   })
 
+  it('moves a project to another position', () => {
+    expect(projectUpdateSchema.parse({ position: 2 })).toEqual({ position: 2 })
+  })
+
+  it.each([-1, 1.5])('rejects the position %d', (position) => {
+    expect(projectUpdateSchema.safeParse({ position }).success).toBe(false)
+  })
+
+  it('does not set a position on creation', () => {
+    expect(projectCreateSchema.parse({ ...create, position: 3 })).not.toHaveProperty('position')
+  })
+
   it('still validates the fields it gets', () => {
     expect(projectUpdateSchema.safeParse({ year: 1800 }).success).toBe(false)
   })

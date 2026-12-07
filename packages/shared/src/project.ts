@@ -19,13 +19,20 @@ export const projectCreateSchema = z.object({
 })
 export type ProjectCreate = z.infer<typeof projectCreateSchema>
 
-export const projectUpdateSchema = projectCreateSchema.partial()
+const INVALID_POSITION = 'Position invalide.'
+
+/** Display order, from 0. A new project goes last; an update can move it. */
+const positionSchema = z.int({ error: INVALID_POSITION }).min(0, { error: INVALID_POSITION })
+
+export const projectUpdateSchema = projectCreateSchema.partial().extend({
+  position: positionSchema.optional(),
+})
 export type ProjectUpdate = z.infer<typeof projectUpdateSchema>
 
 /** A project as the workspace sees it, published or not. */
 export const projectSchema = projectCreateSchema.extend({
   id: z.string(),
-  position: z.int().min(0),
+  position: positionSchema,
   photos: z.array(
     z.object({
       id: z.string(),
