@@ -56,6 +56,7 @@ describe('MailpitArchive', () => {
 
     expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/search?query=tag%3Ademo-ab2c7d`, {
       method: 'GET',
+      signal: expect.any(AbortSignal) as AbortSignal,
     })
     expect(mails).toEqual([
       {
@@ -86,7 +87,10 @@ describe('MailpitArchive', () => {
 
     const mail = await new MailpitArchive(API, fetch).get('demo-ab2c7d', 'msg-1')
 
-    expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/message/msg-1`, { method: 'GET' })
+    expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/message/msg-1`, {
+      method: 'GET',
+      signal: expect.any(AbortSignal) as AbortSignal,
+    })
     expect(mail).toEqual({
       id: 'msg-1',
       from: { name: 'Menuiserie Lambert', address: 'no-reply@etabli.devgoblin.fr' },
@@ -119,6 +123,7 @@ describe('MailpitArchive', () => {
 
     expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/message/..%2Fsearch%3Fquery%3Dx`, {
       method: 'GET',
+      signal: expect.any(AbortSignal) as AbortSignal,
     })
   })
 
@@ -129,6 +134,7 @@ describe('MailpitArchive', () => {
 
     expect(fetch).toHaveBeenCalledWith(`${API}/api/v1/search?query=tag%3Ademo-ab2c7d`, {
       method: 'DELETE',
+      signal: expect.any(AbortSignal) as AbortSignal,
     })
   })
 
@@ -141,6 +147,17 @@ describe('MailpitArchive', () => {
     await expect(archive.list('demo-a OR x')).rejects.toThrow(/tag/)
     await expect(archive.get('"', 'msg-1')).rejects.toThrow(/tag/)
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('gives up on a request after 5 seconds', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    const fetch = stubFetch('ok')
+
+    await new MailpitArchive(API, fetch).deleteByTag('demo-ab2c7d')
+
+    expect(timeout).toHaveBeenCalledWith(5000)
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value)
+    timeout.mockRestore()
   })
 
   it('throws when Mailpit answers with an error', async () => {

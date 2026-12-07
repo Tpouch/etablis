@@ -6,6 +6,8 @@ import type { MailArchive } from '../deps'
 // search query into a wider one, and `deleteByTag` would then wipe other mails.
 const TAG = /^[a-z0-9-]+$/i
 const SNIPPET_LENGTH = 250
+// A request to a stuck Mailpit fails instead of holding a demo route or the sweeper.
+const TIMEOUT_MS = 5000
 
 // Mailpit dates are RFC 3339 with up to nanoseconds and any offset: normalized to ISO in UTC.
 const date = z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString())
@@ -75,7 +77,10 @@ export class MailpitArchive implements MailArchive {
     path: string,
     accepted: number[] = [],
   ): Promise<Response> {
-    const response = await this.fetchFn(`${this.apiUrl}${path}`, { method })
+    const response = await this.fetchFn(`${this.apiUrl}${path}`, {
+      method,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
     if (!response.ok && !accepted.includes(response.status)) {
       throw new Error(`Mailpit ${method} ${path} failed with status ${String(response.status)}`)
     }
