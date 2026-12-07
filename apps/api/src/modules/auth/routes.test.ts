@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../../../test/app'
-import { cookieHeader } from '../../../test/auth'
+import { cookieHeader, insertOrganization } from '../../../test/auth'
 import { getTestDb, truncateAll } from '../../../test/db'
 import { CLIENT_IP_HEADER } from '../../auth/auth'
-import { createCredentialUser, signIn as signInOnServer } from '../../auth/users'
+import { addMember, createCredentialUser, signIn as signInOnServer } from '../../auth/users'
 import { session as sessionTable } from '../../db/schema'
 
 const credentials = { email: 'julien@lambert.example', password: randomUUID() }
@@ -76,6 +76,31 @@ describe('auth routes', () => {
       headers: { cookie: cookieHeader(setCookie) },
     })
     expect(session.json()).toMatchObject({ user: { id: userId } })
+  })
+
+  it('lets a member make its organization the active one, and only a member', async () => {
+    const { app, deps, origin } = await setup()
+    const { userId } = await createCredentialUser(deps, { ...credentials, name: 'Julien' })
+    const own = await insertOrganization(deps.db, { slug: 'menuiserie-test' })
+    const foreign = await insertOrganization(deps.db, { slug: 'paysage-test' })
+    await addMember(deps.db, { userId, organizationId: own, role: 'owner' })
+    const { setCookie } = await signInOnServer(deps, credentials.email, credentials.password)
+    const setActive = (organizationId: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/organization/set-active',
+        headers: { origin, cookie: cookieHeader(setCookie) },
+        payload: { organizationId },
+      })
+
+    expect((await setActive(foreign)).statusCode).toBe(403)
+    expect((await setActive(own)).statusCode).toBe(200)
+    const session = await app.inject({
+      method: 'GET',
+      url: '/api/auth/get-session',
+      headers: { cookie: cookieHeader(setCookie) },
+    })
+    expect(session.json()).toMatchObject({ session: { activeOrganizationId: own } })
   })
 
   it('gives Better Auth the client IP Fastify trusts, whatever the client claims', async () => {

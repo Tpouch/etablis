@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import type { Db } from '../db/client'
+import { member } from '../db/schema'
 import type { AppDeps } from '../deps'
 
 /**
@@ -41,6 +44,17 @@ export async function createCredentialUser(
     throw error
   }
   return { userId: created.id }
+}
+
+/**
+ * Makes a user a member of an organization. Users cannot invite or join through
+ * Better Auth (those endpoints are disabled), so memberships are written here.
+ */
+export async function addMember(
+  db: Db,
+  input: { userId: string; organizationId: string; role: 'owner' },
+): Promise<void> {
+  await db.insert(member).values({ id: randomUUID(), ...input, createdAt: new Date() })
 }
 
 /**
