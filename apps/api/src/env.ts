@@ -22,6 +22,21 @@ const envSchema = z.object({
   TRUST_PROXY: z.string().min(1).default('loopback'),
 })
 
+// Words of the placeholder secrets written in this repository (tests, schema generation).
+const PLACEHOLDER = /not-a-secret|placeholder|schema-generation|change-?me/i
+const generatedSecret = secret.refine((value) => !PLACEHOLDER.test(value), {
+  error: 'Use a generated secret, not a placeholder.',
+})
+
+// No defaults in production: where the site is served and which proxies sit in
+// front of the API must be stated, and the secrets must be generated ones.
+const productionEnvSchema = envSchema.extend({
+  PUBLIC_ORIGIN: z.url({ protocol: /^https$/ }),
+  TRUST_PROXY: z.string().min(1),
+  BETTER_AUTH_SECRET: generatedSecret,
+  REVALIDATE_SECRET: generatedSecret,
+})
+
 export type Env = z.infer<typeof envSchema>
 
 /**
@@ -29,7 +44,8 @@ export type Env = z.infer<typeof envSchema>
  * offending keys and rules, never the values, so secrets stay out of logs.
  */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source)
+  const schema = source.NODE_ENV === 'production' ? productionEnvSchema : envSchema
+  const result = schema.safeParse(source)
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`)
   }

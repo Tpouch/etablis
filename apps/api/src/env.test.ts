@@ -56,4 +56,33 @@ describe('loadEnv', () => {
       expect(String(error)).not.toContain(secret)
     }
   })
+
+  describe('in production', () => {
+    const production = {
+      ...required,
+      NODE_ENV: 'production',
+      PUBLIC_ORIGIN: 'https://etabli.example',
+      TRUST_PROXY: 'loopback, 172.16.0.0/12',
+    }
+
+    it('accepts explicit settings', () => {
+      expect(loadEnv(production).PUBLIC_ORIGIN).toBe('https://etabli.example')
+    })
+
+    it.each(['PUBLIC_ORIGIN', 'TRUST_PROXY'])('requires %s', (key) => {
+      expect(() => loadEnv({ ...production, [key]: undefined })).toThrow(key)
+    })
+
+    it('requires an https PUBLIC_ORIGIN', () => {
+      expect(() => loadEnv({ ...production, PUBLIC_ORIGIN: 'http://etabli.example' })).toThrow(
+        /PUBLIC_ORIGIN/,
+      )
+    })
+
+    it.each(['BETTER_AUTH_SECRET', 'REVALIDATE_SECRET'])('rejects a placeholder %s', (key) => {
+      const placeholder = 'test-only-not-a-secret'.padEnd(32, '-')
+
+      expect(() => loadEnv({ ...production, [key]: placeholder })).toThrow(key)
+    })
+  })
 })
