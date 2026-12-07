@@ -103,6 +103,28 @@ describe('auth routes', () => {
     expect(session.json()).toMatchObject({ session: { activeOrganizationId: own } })
   })
 
+  it('refuses a cookie-carrying write from a showcase site', async () => {
+    const { app, deps } = await createTestApp()
+    // Better Auth skips its origin check when NODE_ENV is `test`
+    // (`advanced.disableOriginCheck` defaults to it): turn it on, as in production.
+    const context = await deps.auth.$context
+    context.skipOriginCheck = false
+    const { userId } = await createCredentialUser(deps, { ...credentials, name: 'Julien' })
+    const organizationId = await insertOrganization(deps.db, { slug: 'menuiserie-test' })
+    await addMember(deps.db, { userId, organizationId, role: 'owner' })
+    const { setCookie } = await signInOnServer(deps, credentials.email, credentials.password)
+    const setActiveFrom = (origin: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/organization/set-active',
+        headers: { origin, cookie: cookieHeader(setCookie) },
+        payload: { organizationId },
+      })
+
+    expect((await setActiveFrom('http://menuiserie-lambert.localhost:3000')).statusCode).toBe(403)
+    expect((await setActiveFrom(deps.env.PUBLIC_ORIGIN)).statusCode).toBe(200)
+  })
+
   it('gives Better Auth the client IP Fastify trusts, whatever the client claims', async () => {
     const { app, deps, origin } = await setup()
     await createCredentialUser(deps, { ...credentials, name: 'Julien' })
