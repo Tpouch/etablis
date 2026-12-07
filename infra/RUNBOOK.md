@@ -147,7 +147,16 @@ One proxy host serves both the product and every showcase site:
     proxy_set_header X-Real-IP          $remote_addr;
     proxy_pass       $forward_scheme://$server:$port$request_uri;
   }
+
+  # The web server's internal routes (on-demand revalidation): only the API calls them, directly
+  # on `WEB_INTERNAL_URL` over the internal network, never through this proxy.
+  location /internal/ {
+    return 404;
+  }
   ```
+
+  `web` refuses `/internal/*` on the public hosts too (`apps/web/proxy.ts`); this block keeps it
+  off the internet even if that check changes.
 
 The visitor's address reaches the API's rate limits through three links, and each one is needed:
 
@@ -162,12 +171,13 @@ Check the result:
 
 ```sh
 curl -sI https://etabli.devgoblin.fr | grep -i strict-transport-security
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://etabli.devgoblin.fr/internal/revalidate
 docker exec <npm container> grep -n 'X-Forwarded-For' /data/nginx/proxy_host/<id>.conf
 docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{end}}'
 ```
 
-The second command must show only the `$remote_addr` line, never `$proxy_add_x_forwarded_for`. The
-third must list only the Nginx Proxy Manager container and `web`.
+The second command must print `404`. The third must show only the `$remote_addr` line, never
+`$proxy_add_x_forwarded_for`. The fourth must list only the Nginx Proxy Manager container and `web`.
 
 ## 6. Seed the template businesses
 
