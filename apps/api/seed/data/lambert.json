@@ -1,0 +1,432 @@
+{
+  "slug": "menuiserie-lambert",
+  "name": "Menuiserie Lambert",
+  "shortName": "Lambert",
+  "trade": "Menuiserie",
+  "city": "Annecy",
+  "settings": {
+    "tagline": "Menuisier à Annecy depuis 2009.",
+    "description": "Cuisines, escaliers et dressings, dessinés avec vous et fabriqués dans notre atelier d'Annecy-le-Vieux.",
+    "phone": "04 65 71 12 34",
+    "email": "contact@lambert.example",
+    "address": "12 rue des Artisans, 74000 Annecy",
+    "accent": "cordeau",
+    "heroPhoto": "hero-atelier.jpg",
+    "serviceArea": {
+      "communes": [
+        {
+          "name": "Annecy",
+          "band": "lt15"
+        },
+        {
+          "name": "Annecy-le-Vieux",
+          "band": "lt15"
+        },
+        {
+          "name": "Seynod",
+          "band": "lt15"
+        },
+        {
+          "name": "Cran-Gevrier",
+          "band": "lt15"
+        },
+        {
+          "name": "Sevrier",
+          "band": "lt15"
+        },
+        {
+          "name": "Épagny Metz-Tessy",
+          "band": "lt15"
+        },
+        {
+          "name": "Talloires",
+          "band": "15to30"
+        },
+        {
+          "name": "Thônes",
+          "band": "15to30"
+        },
+        {
+          "name": "Rumilly",
+          "band": "15to30"
+        },
+        {
+          "name": "Faverges",
+          "band": "15to30"
+        },
+        {
+          "name": "Saint-Jorioz",
+          "band": "15to30"
+        },
+        {
+          "name": "Alby-sur-Chéran",
+          "band": "15to30"
+        }
+      ]
+    }
+  },
+  "services": [
+    {
+      "key": "agencement",
+      "title": "Agencement sur mesure",
+      "description": "Dressings, placards, bibliothèques et têtes de lit dessinés pour vos pièces, au millimètre près.",
+      "bullets": [
+        "Relevé de cotes et plans 3D",
+        "Chêne, noyer, laqué ou bouleau",
+        "Pose et finitions comprises"
+      ],
+      "photo": "bibliotheque.jpg",
+      "visible": true
+    },
+    {
+      "key": "cuisines",
+      "title": "Cuisines",
+      "description": "Cuisines en bois massif ou mixte, plans de travail, îlots et rangements pensés pour votre façon de cuisiner.",
+      "bullets": [
+        "Conception avec vous, à l'atelier",
+        "Plans de travail bois, pierre ou composite",
+        "Coordination avec plombier et électricien"
+      ],
+      "photo": "ilot.jpg",
+      "visible": true
+    },
+    {
+      "key": "escaliers",
+      "title": "Escaliers",
+      "description": "Escaliers droits, quart tournant, hélicoïdaux ou suspendus, garde-corps bois et acier.",
+      "bullets": [
+        "Étude de trémie et de giron",
+        "Essences locales : frêne, chêne, hêtre",
+        "Conformes aux normes de sécurité"
+      ],
+      "photo": "apres-escalier.jpg",
+      "visible": true
+    },
+    {
+      "key": "exterieur",
+      "title": "Menuiserie extérieure",
+      "description": "Portes d'entrée, volets, fenêtres bois, terrasses et pergolas.",
+      "bullets": [
+        "Bois traités classe 3 et 4",
+        "Isolation et étanchéité soignées",
+        "Entretien conseillé à la livraison"
+      ],
+      "photo": "porte.jpg",
+      "visible": true
+    },
+    {
+      "key": "parquets",
+      "title": "Parquets et finitions",
+      "description": "Pose, ponçage et vitrification de parquets en chêne massif ou contrecollé.",
+      "bullets": ["Ponçage sans poussière", "Huile ou vitrificateur mat"],
+      "photo": null,
+      "visible": false
+    }
+  ],
+  "projects": [
+    {
+      "key": "cuisine-chene",
+      "title": "Cuisine en chêne massif",
+      "category": "Cuisine",
+      "city": "Annecy-le-Vieux",
+      "year": 2026,
+      "description": "Cuisine ouverte avec îlot, plan de travail en chêne huilé et façades sans poignée.",
+      "published": true,
+      "photos": [
+        {
+          "file": "cuisine-chene.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "escalier-talloires",
+      "title": "Escalier rénové en frêne",
+      "category": "Escalier",
+      "city": "Talloires",
+      "year": 2025,
+      "description": "Marches, contremarches et garde-corps refaits en frêne massif.",
+      "published": true,
+      "photos": [
+        {
+          "file": "avant-escalier.jpg",
+          "role": "before"
+        },
+        {
+          "file": "apres-escalier.jpg",
+          "role": "after"
+        }
+      ]
+    },
+    {
+      "key": "dressing-sevrier",
+      "title": "Dressing laqué blanc",
+      "category": "Agencement",
+      "city": "Sevrier",
+      "year": 2025,
+      "description": "Dressing de chambre parentale, tiroirs à sortie totale et éclairage intégré.",
+      "published": true,
+      "photos": [
+        {
+          "file": "dressing.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "porte-thones",
+      "title": "Porte d'entrée en mélèze",
+      "category": "Extérieur",
+      "city": "Thônes",
+      "year": 2025,
+      "description": "Porte d'entrée vitrée en mélèze, isolation renforcée et serrure trois points.",
+      "published": true,
+      "photos": [
+        {
+          "file": "porte.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "bibliotheque-annecy",
+      "title": "Bibliothèque en noyer",
+      "category": "Agencement",
+      "city": "Annecy",
+      "year": 2024,
+      "description": "Bibliothèque murale en noyer massif, du sol au plafond, avec échelle coulissante.",
+      "published": true,
+      "photos": [
+        {
+          "file": "bibliotheque.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "ilot-seynod",
+      "title": "Îlot central en frêne",
+      "category": "Cuisine",
+      "city": "Seynod",
+      "year": 2024,
+      "description": "Îlot de 2,80 m en frêne avec rangements des deux côtés et plaque intégrée.",
+      "published": true,
+      "photos": [
+        {
+          "file": "ilot.jpg",
+          "role": null
+        }
+      ]
+    },
+    {
+      "key": "tete-de-lit",
+      "title": "Tête de lit en chêne",
+      "category": "Agencement",
+      "city": "Annecy",
+      "year": 2026,
+      "description": "Tête de lit avec chevets suspendus, photos à venir.",
+      "published": false,
+      "photos": []
+    }
+  ],
+  "requests": [
+    {
+      "sequence": 142,
+      "serviceKey": "agencement",
+      "workType": "Agencement et dressing",
+      "description": "Nous aimerions un dressing sur mesure dans la chambre parentale, sur tout le mur du fond (environ 3,20 m × 2,50 m). Portes battantes en chêne clair, une partie penderie et une partie tiroirs.",
+      "commune": "Seynod (74600)",
+      "budget": "5k_10k",
+      "timeframe": "within_3_months",
+      "timeframeDepends": false,
+      "name": "Claire Martin",
+      "email": "claire.martin@mail.example",
+      "phone": "06 39 98 12 34",
+      "contactPreference": "phone",
+      "receivedAt": "2026-12-07T09:28:00.000Z",
+      "readAt": null,
+      "history": [],
+      "notes": [],
+      "photos": ["client-combles.jpg", "client-combles-2.jpg"]
+    },
+    {
+      "sequence": 141,
+      "serviceKey": "cuisines",
+      "workType": "Cuisine",
+      "description": "Cuisine complète en chêne avec îlot central, pièce de 14 m². Nous gardons le carrelage, tout le reste est à refaire.",
+      "commune": "Annecy (74000)",
+      "budget": "gt_10k",
+      "timeframe": "within_3_months",
+      "timeframeDepends": false,
+      "name": "Thomas Girard",
+      "email": "thomas.girard@mail.example",
+      "phone": "06 39 98 27 51",
+      "contactPreference": "email",
+      "receivedAt": "2026-12-07T08:40:00.000Z",
+      "readAt": null,
+      "history": [],
+      "notes": [],
+      "photos": []
+    },
+    {
+      "sequence": 140,
+      "serviceKey": "escaliers",
+      "workType": "Escalier",
+      "description": "Remplacer un escalier droit par un quart tournant en frêne, pour gagner de la place dans l'entrée.",
+      "commune": "Sevrier (74320)",
+      "budget": "5k_10k",
+      "timeframe": "within_month",
+      "timeframeDepends": false,
+      "name": "Sophie Bernard",
+      "email": "sophie.bernard@mail.example",
+      "phone": "06 39 98 40 16",
+      "contactPreference": "any",
+      "receivedAt": "2026-12-06T10:12:00.000Z",
+      "readAt": "2026-12-06T10:32:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-12-06T13:12:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Rappelée : visite technique possible jeudi 17 décembre à 9 h.",
+          "at": "2026-12-06T18:12:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 139,
+      "serviceKey": "exterieur",
+      "workType": "Portes et fenêtres",
+      "description": "Porte d'entrée en mélèze, dimensions standard, pose comprise. L'ancienne porte est à évacuer.",
+      "commune": "Talloires (74290)",
+      "budget": "2k_5k",
+      "timeframe": "within_3_months",
+      "timeframeDepends": false,
+      "name": "Lucas Petit",
+      "email": "lucas.petit@mail.example",
+      "phone": "06 39 98 58 03",
+      "contactPreference": "phone",
+      "receivedAt": "2026-11-30T08:40:00.000Z",
+      "readAt": "2026-11-30T09:40:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-30T12:40:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-12-02T10:40:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Devis envoyé avec deux finitions : huile naturelle ou lasure grise.",
+          "at": "2026-12-02T10:40:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 138,
+      "serviceKey": "parquets",
+      "workType": "Parquet et finitions",
+      "description": "Rénovation et vitrification d'un parquet en chêne de 45 m², quelques lames abîmées près de la baie vitrée.",
+      "commune": "Annecy-le-Vieux (74940)",
+      "budget": "2k_5k",
+      "timeframe": "asap",
+      "timeframeDepends": false,
+      "name": "Emma Roux",
+      "email": "emma.roux@mail.example",
+      "phone": "06 39 98 63 92",
+      "contactPreference": "email",
+      "receivedAt": "2026-11-28T14:30:00.000Z",
+      "readAt": "2026-11-28T15:15:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-28T17:30:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-11-29T20:30:00.000Z"
+        },
+        {
+          "status": "won",
+          "at": "2026-11-30T19:30:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Devis signé, chantier prévu la semaine du 14 décembre.",
+          "at": "2026-11-30T19:30:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 137,
+      "serviceKey": "agencement",
+      "workType": "Agencement et dressing",
+      "description": "Bibliothèque murale avec bureau intégré, en noyer, sur un mur de 4 m dans le séjour.",
+      "commune": "Thônes (74230)",
+      "budget": "2k_5k",
+      "timeframe": "no_date",
+      "timeframeDepends": false,
+      "name": "Hugo Fontaine",
+      "email": "hugo.fontaine@mail.example",
+      "phone": "06 39 98 71 45",
+      "contactPreference": "any",
+      "receivedAt": "2026-11-25T09:00:00.000Z",
+      "readAt": "2026-11-25T09:30:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-25T11:00:00.000Z"
+        },
+        {
+          "status": "quote_sent",
+          "at": "2026-11-27T09:00:00.000Z"
+        },
+        {
+          "status": "lost",
+          "at": "2026-12-01T09:00:00.000Z"
+        }
+      ],
+      "notes": [
+        {
+          "content": "Client parti sur un meuble en kit, budget trop serré pour du noyer massif.",
+          "at": "2026-12-01T09:00:00.000Z"
+        }
+      ],
+      "photos": []
+    },
+    {
+      "sequence": 136,
+      "serviceKey": "cuisines",
+      "workType": "Cuisine",
+      "description": "Plan de travail en noyer et nouvelles façades de cuisine, les caissons sont en bon état.",
+      "commune": "Faverges (74210)",
+      "budget": "5k_10k",
+      "timeframe": "within_month",
+      "timeframeDepends": true,
+      "name": "Léa Mercier",
+      "email": "lea.mercier@mail.example",
+      "phone": "06 39 98 84 20",
+      "contactPreference": "phone",
+      "receivedAt": "2026-11-24T17:45:00.000Z",
+      "readAt": "2026-11-24T18:00:00.000Z",
+      "history": [
+        {
+          "status": "in_progress",
+          "at": "2026-11-25T17:45:00.000Z"
+        }
+      ],
+      "notes": [],
+      "photos": []
+    }
+  ]
+}

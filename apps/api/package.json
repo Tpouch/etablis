@@ -12,7 +12,8 @@
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "db:generate": "drizzle-kit generate",
     "auth:generate": "pnpm dlx auth@1.7.30 generate --config auth.config.ts --output src/db/schema/auth.ts --yes && prettier --write src/db/schema/auth.ts",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate-cli.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate-cli.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env seed/run.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
@@ -35,8 +36,11 @@
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
+    "file-type": "^22.3.0",
     "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   }
 }
