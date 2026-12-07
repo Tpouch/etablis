@@ -40,3 +40,4 @@ uploads/
 .vercel/
 .claude/settings.local.json
 graphify-out/
+.superpowers/
