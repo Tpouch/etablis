@@ -78,8 +78,6 @@ describe('dashboardFixture', () => {
   it('matches the request list', () => {
     const { countsByStatus, items } = requestListFixture
     expect(dashboardFixture.countsByStatus).toEqual(countsByStatus)
-    expect(dashboardFixture.received).toBe(items.length)
-    expect(dashboardFixture.won).toBe(countsByStatus.won)
     expect(dashboardFixture.conversionRate).toBe(
       countsByStatus.won / (countsByStatus.won + countsByStatus.lost),
     )

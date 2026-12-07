@@ -222,9 +222,7 @@ export const requestDetailFixture: RequestDetail = {
 
 export const dashboardFixture: Dashboard = {
   range: '30d',
-  received: requestItems.length,
   countsByStatus,
-  won: countsByStatus.won,
   conversionRate: countsByStatus.won / (countsByStatus.won + countsByStatus.lost),
   recent: requestItems.slice(0, 5),
 }

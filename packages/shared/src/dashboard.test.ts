@@ -19,9 +19,7 @@ function item(id: string): RequestListItem {
 
 const dashboard: Dashboard = {
   range: '30d',
-  received: 6,
   countsByStatus: { new: 2, in_progress: 0, quote_sent: 0, won: 3, lost: 1 },
-  won: 3,
   conversionRate: 0.75,
   recent: ['0005', '0004', '0003', '0002', '0001'].map(item),
 }
@@ -44,6 +42,12 @@ describe('dashboardQuerySchema', () => {
 describe('dashboardSchema', () => {
   it('parses a dashboard', () => {
     expect(dashboardSchema.parse(dashboard)).toEqual(dashboard)
+  })
+
+  it('leaves the totals to the status counts', () => {
+    const parsed = dashboardSchema.parse({ ...dashboard, received: 6, won: 3 })
+    expect(parsed).not.toHaveProperty('received')
+    expect(parsed).not.toHaveProperty('won')
   })
 
   it('accepts no conversion rate when nothing is won or lost yet', () => {

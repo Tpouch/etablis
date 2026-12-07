@@ -11,12 +11,13 @@ export const dashboardQuerySchema = z.object({
 })
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>
 
-/** Figures over the requests created in `range`. */
+/**
+ * Figures over the requests created in `range`. Totals such as received or won are sums of
+ * `countsByStatus`, so they are not repeated here.
+ */
 export const dashboardSchema = z.object({
   range: dashboardRangeSchema,
-  received: z.int().min(0),
   countsByStatus: countsByStatusSchema,
-  won: z.int().min(0),
   /** `won / (won + lost)`, or `null` when no request is won or lost yet. */
   conversionRate: z.number().min(0).max(1).nullable(),
   /** The 5 newest requests, newest first. */
