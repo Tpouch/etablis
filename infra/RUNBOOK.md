@@ -138,6 +138,10 @@ One proxy host serves both the product and every showcase site:
   per-IP rate limits. This location _overwrites_ it with the connection's address:
 
   ```nginx
+  # The largest body web passes on whole: a quote request with five 8 MiB photos (the
+  # proxyClientMaxBodySize of apps/web/next.config.ts). Nginx Proxy Manager allows 2000m.
+  client_max_body_size 42m;
+
   location / {
     proxy_set_header Host               $host;
     proxy_set_header X-Forwarded-Scheme $scheme;
