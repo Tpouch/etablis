@@ -1,11 +1,7 @@
+import { siteTag } from '@etabli/shared/revalidate'
 import { type SiteView, siteViewSchema } from '@etabli/shared/site'
 
 import { apiGet } from './api'
-
-/** The cache tag of a showcase site's data: the API revalidates it after any change. */
-export function siteTag(slug: string): string {
-  return `site:${slug}`
-}
 
 /**
  * The public view of a showcase site, or `null` when no site has this slug. Cached for an hour,

@@ -1,3 +1,4 @@
+import { siteTag } from '@etabli/shared/revalidate'
 import { asc, eq } from 'drizzle-orm'
 import { demoInstance, organization, user } from '../db/schema'
 import type { AppDeps } from '../deps'
@@ -67,7 +68,7 @@ export async function purgeInstance(deps: PurgeDeps, instanceId: string): Promis
 
   const { key, organizations } = instance
   if (organizations.length > 0) {
-    await deps.revalidator.revalidate(organizations.map((org) => `site:${org.slug}`))
+    await deps.revalidator.revalidate(organizations.map((org) => siteTag(org.slug)))
   }
   for (const org of organizations) await deps.storage.deletePrefix(orgPrefix(org.id))
   await deps.mailArchive.deleteByTag(demoMailTag(key))
