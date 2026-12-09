@@ -2,7 +2,7 @@ import { parseShowcaseHost } from '@etabli/shared/host'
 import { type NextRequest, NextResponse } from 'next/server'
 
 import { apiInternalUrl } from './lib/api-internal-url'
-import { siteExists } from './lib/site-exists'
+import { lookUpSite } from './lib/site-lookup'
 
 /**
  * The pages of a showcase site, as seen on its host. Any other path is rewritten all the same, to
@@ -24,6 +24,21 @@ function notFound(): NextResponse {
   return new NextResponse('Not found', { status: 404 })
 }
 
+/** The API will not say whether the site exists, for now: rate-limited, or failing. */
+function unavailable(retryAfterSeconds: number): NextResponse {
+  return new NextResponse(
+    'Ce site est momentanément indisponible. Réessayez dans quelques instants.',
+    {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Retry-After': String(retryAfterSeconds),
+        'Cache-Control': 'no-store',
+      },
+    },
+  )
+}
+
 /** Paths a showcase host passes through untouched: the API rewrite and Next's own files. */
 function isPassThrough(pathname: string): boolean {
   return pathname.startsWith('/api/') || pathname.startsWith('/_next/')
@@ -39,7 +54,9 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   if (pathname.startsWith('/_next/')) return NextResponse.next()
   // Decided here, before any render: Next only sends a `notFound()` rendered at request time as
   // its bare error shell, and a rendered 404 must not depend on the route cache either.
-  if (!(await siteExists(slug, request.headers.get('x-forwarded-for')))) {
+  const site = await lookUpSite(slug, request.headers.get('x-forwarded-for'))
+  if (site.kind === 'unavailable') return unavailable(site.retryAfterSeconds)
+  if (site.kind === 'missing') {
     return NextResponse.rewrite(new URL(UNKNOWN_SITE_PATH, request.url), { status: 404 })
   }
   const url = request.nextUrl.clone()
