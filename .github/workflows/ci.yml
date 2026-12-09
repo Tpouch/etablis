@@ -157,7 +157,8 @@ jobs:
           test "$first" = "$second"
 
       # After the seed, so the pages and the photo exist. Sent from a container on
-      # etabli-edge, as Nginx Proxy Manager does: web publishes no port.
+      # etabli-edge, as Nginx Proxy Manager does: web publishes no port. It also runs a
+      # demo from start to end, with a quote request padded from a seed photo.
       - name: Request web as Nginx Proxy Manager would
         run: |
           PHOTO_PATH=$(docker compose exec -T postgres psql -U etabli -d etabli -tAc "select
@@ -165,6 +166,8 @@ jobs:
             from site_settings where hero_photo_key is not null limit 1")
           export PHOTO_PATH
           docker run --rm -i --network etabli-edge -e ROOT_DOMAIN -e PHOTO_PATH \
+            -v "$PWD/apps/api/seed/photos/dressing.jpg:/smoke/photo.jpg:ro" \
+            -e JPEG_FILE=/smoke/photo.jpg \
             "ghcr.io/tpouch/etablis-web:$IMAGE_TAG" node --input-type=module - \
             < infra/smoke-requests.mjs
 
