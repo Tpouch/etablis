@@ -171,6 +171,34 @@ jobs:
             "ghcr.io/tpouch/etablis-web:$IMAGE_TAG" node --input-type=module - \
             < infra/smoke-requests.mjs
 
+      # The API revalidates the showcase pages after a change on web's internal route,
+      # with its own WEB_INTERNAL_URL and REVALIDATE_SECRET. Its own client already ran
+      # when the smoke test ended its demo, and only logs a failure: none may be logged.
+      - name: Revalidate a showcase from the API
+        run: |
+          if docker compose logs api | grep 'Cache revalidation failed'; then
+            echo "The API failed to revalidate a showcase."
+            exit 1
+          fi
+          docker compose exec -T api node -e "
+            fetch(process.env.WEB_INTERNAL_URL + '/internal/revalidate', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-revalidate-secret': process.env.REVALIDATE_SECRET,
+              },
+              body: JSON.stringify({ tags: ['site:menuiserie-lambert'] }),
+            }).then(
+              (response) => {
+                console.log('POST /internal/revalidate from the api container:', response.status)
+                process.exit(response.status === 200 ? 0 : 1)
+              },
+              (error) => {
+                console.error(error)
+                process.exit(1)
+              },
+            )"
+
       # Last: the requests above made web write its caches.
       - name: Check that nothing wrote to a read-only filesystem
         run: |
