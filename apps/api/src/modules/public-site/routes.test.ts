@@ -353,6 +353,27 @@ describe('POST /api/public/sites/:slug/quote-requests', () => {
     expect(await requestsOf(orgId)).toBe(0)
   })
 
+  it('answers 413 to a body cut short, as a proxy that truncated it would leave it', async () => {
+    const { app, slug, orgId, requestsOf } = await setup()
+    const encoded = new Response(form(payload, [jpeg]))
+    const body = Buffer.from(await encoded.arrayBuffer())
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/public/sites/${slug}/quote-requests`,
+      headers: {
+        origin: `http://${slug}.localhost:3000`,
+        'content-type': encoded.headers.get('content-type') ?? '',
+      },
+      payload: body.subarray(0, body.length - 100),
+    })
+
+    expect(response.statusCode).toBe(413)
+    expect(errorOf(response)).toMatchObject({ error: 'payload_too_large' })
+    expect(errorOf(response).message).toBeTruthy()
+    expect(await requestsOf(orgId)).toBe(0)
+  })
+
   it('answers 415 to a body that is not multipart', async () => {
     const { app, slug, orgId, requestsOf } = await setup()
 

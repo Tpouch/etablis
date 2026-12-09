@@ -197,7 +197,22 @@ function multipartRefusal(app: FastifyInstance, error: unknown): Refusal | null 
       message: 'Envoyez la demande depuis le formulaire du site.',
     })
   }
+  if (isTruncatedBody(error)) {
+    return new Refusal(413, {
+      error: 'payload_too_large',
+      message: 'Demande trop volumineuse : envoyez moins de photos, ou des photos plus légères.',
+    })
+  }
   return null
+}
+
+/**
+ * A body that ends before its closing boundary. A proxy cuts a body that way when it is over its
+ * size limit, so it is answered as one too large. Busboy throws a plain `Error` for it: only its
+ * message tells it apart.
+ */
+function isTruncatedBody(error: unknown): boolean {
+  return error instanceof Error && error.message === 'Unexpected end of multipart data'
 }
 
 function parsePayload(payload: string | undefined): QuoteRequestCreate {
