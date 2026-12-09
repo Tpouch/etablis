@@ -1,4 +1,4 @@
-import { HttpRevalidator, type WarnLogger } from './adapters/http-revalidator'
+import { HttpRevalidator } from './adapters/http-revalidator'
 import { LocalDiskStorage } from './adapters/local-disk-storage'
 import { MailpitArchive } from './adapters/mailpit-archive'
 import { SmtpMailer } from './adapters/smtp-mailer'
@@ -9,13 +9,6 @@ import { loadEnv } from './env'
 
 const env = loadEnv()
 const { db, close } = createDb(env.DATABASE_URL)
-// Resolved lazily: the app (and its logger) is built from these dependencies.
-const log: WarnLogger = {
-  warn: (details, message) => {
-    app.log.warn(details, message)
-  },
-}
-
 const app = await buildApp({
   env,
   db,
@@ -23,7 +16,7 @@ const app = await buildApp({
   storage: new LocalDiskStorage(env.STORAGE_DIR),
   mailer: new SmtpMailer(env.SMTP_URL, env.MAIL_FROM),
   mailArchive: new MailpitArchive(env.MAILPIT_API_URL),
-  revalidator: new HttpRevalidator(env.WEB_INTERNAL_URL, env.REVALIDATE_SECRET, log),
+  revalidator: new HttpRevalidator(env.WEB_INTERNAL_URL, env.REVALIDATE_SECRET),
   now: () => new Date(),
 })
 app.addHook('onClose', close)
