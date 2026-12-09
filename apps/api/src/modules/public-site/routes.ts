@@ -17,6 +17,7 @@ import {
 } from '../../quote-requests/create-quote-request'
 import { findSite, loadSiteView } from '../../sites/load-site-view'
 import { ImageTooLargeError, UnsupportedImageError } from '../../storage/images'
+import { compileTrustProxy } from '../../trust-proxy'
 
 const paramsSchema = z.object({ slug: z.string() })
 
@@ -44,6 +45,16 @@ class Refusal extends Error {
  * `unsupported_media_type`, 429 `too_many_requests`.
  */
 const routes: FastifyPluginCallbackZod = (app, _options, done) => {
+  const isTrustedProxy = compileTrustProxy(app.deps.env.TRUST_PROXY)
+  /**
+   * A read made by the web server for its own render: straight from a trusted proxy, with no
+   * visitor address to count. Limiting it would make every showcase render share one budget, the
+   * web server's, which a flood of unknown hosts could use up for every visitor.
+   */
+  const isServerRead = (request: FastifyRequest): boolean =>
+    request.headers['x-forwarded-for'] === undefined &&
+    isTrustedProxy(request.socket.remoteAddress ?? '', 0)
+
   app.get(
     '/public/sites/:slug',
     {
@@ -51,8 +62,16 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
         params: paramsSchema,
         response: { 200: siteViewSchema, 404: apiErrorSchema, 429: apiErrorSchema },
       },
-      // Generous: pages read it once per render, then cache it.
-      config: { rateLimit: { max: 120, timeWindow: '1 minute', ipv6Subnet: IPV6_SUBNET } },
+      // Generous: pages read it once per render, then cache it. Also applies to the HEAD route
+      // Fastify derives from this one, which the web proxy uses to check that a site exists.
+      config: {
+        rateLimit: {
+          max: 120,
+          timeWindow: '1 minute',
+          ipv6Subnet: IPV6_SUBNET,
+          allowList: isServerRead,
+        },
+      },
     },
     async (request, reply) => {
       const view = await loadSiteView(app.deps.db, request.params.slug)

@@ -8,6 +8,7 @@ import {
 } from '@etabli/shared/quote-request'
 import { siteViewSchema } from '@etabli/shared/site'
 import { eq } from 'drizzle-orm'
+import type { FastifyInstance } from 'fastify'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { LAMBERT_ORG_ID, seedTemplates } from '../../../seed/seed'
@@ -128,17 +129,76 @@ describe('GET /api/public/sites/:slug', () => {
     expect(response.json()).toEqual({ error: 'site_not_found' })
   })
 
-  it('answers 429 past 120 reads a minute from one address', async () => {
-    const { app } = await setup()
-    const get = (remoteAddress: string) =>
-      app.inject({ method: 'GET', url: '/api/public/sites/nope', remoteAddress })
-
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-      expect((await get('203.0.113.9')).statusCode).toBe(404)
+  describe('rate limit', () => {
+    // The test app trusts the loopback proxy (`TRUST_PROXY` default).
+    const PROXY = '127.0.0.1'
+    interface Read {
+      remoteAddress: string
+      forwardedFor?: string
+      method?: 'GET' | 'HEAD'
     }
+    const read = (app: FastifyInstance, { remoteAddress, forwardedFor, method = 'GET' }: Read) =>
+      app.inject({
+        method,
+        url: '/api/public/sites/nope',
+        remoteAddress,
+        headers: forwardedFor === undefined ? {} : { 'x-forwarded-for': forwardedFor },
+      })
 
-    expect((await get('203.0.113.9')).statusCode).toBe(429)
-    expect((await get('198.51.100.9')).statusCode).toBe(404)
+    it.each(['GET', 'HEAD'] as const)(
+      'answers 429 past 120 %s reads a minute from one address without X-Forwarded-For',
+      async (method) => {
+        const { app } = await setup()
+
+        for (let attempt = 0; attempt < 120; attempt += 1) {
+          expect((await read(app, { remoteAddress: '203.0.113.9', method })).statusCode).toBe(404)
+        }
+
+        expect((await read(app, { remoteAddress: '203.0.113.9', method })).statusCode).toBe(429)
+        expect((await read(app, { remoteAddress: '198.51.100.9', method })).statusCode).toBe(404)
+      },
+    )
+
+    it('ignores an X-Forwarded-For sent by an untrusted address', async () => {
+      const { app } = await setup()
+      const spoofed = (attempt: number) => ({
+        remoteAddress: '203.0.113.9',
+        forwardedFor: `198.51.100.${String(attempt)}`,
+      })
+
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        expect((await read(app, spoofed(attempt))).statusCode).toBe(404)
+      }
+
+      expect((await read(app, spoofed(120))).statusCode).toBe(429)
+    })
+
+    // HEAD: the web proxy's existence check, which relays the visitor's address.
+    it.each(['GET', 'HEAD'] as const)(
+      'counts a %s forwarded by a trusted proxy by the visitor’s address, never exempt',
+      async (method) => {
+        const { app } = await setup()
+        const visitor = { remoteAddress: PROXY, forwardedFor: '203.0.113.9', method }
+
+        for (let attempt = 0; attempt < 120; attempt += 1) {
+          expect((await read(app, visitor)).statusCode).toBe(404)
+        }
+
+        expect((await read(app, visitor)).statusCode).toBe(429)
+        expect((await read(app, { ...visitor, forwardedFor: '198.51.100.9' })).statusCode).toBe(404)
+      },
+    )
+
+    it.each(['GET', 'HEAD'] as const)(
+      'never limits the web server’s own %s reads, from a trusted proxy without X-Forwarded-For',
+      async (method) => {
+        const { app } = await setup()
+
+        for (let attempt = 0; attempt < 121; attempt += 1) {
+          expect((await read(app, { remoteAddress: PROXY, method })).statusCode).toBe(404)
+        }
+      },
+    )
   })
 })
 
