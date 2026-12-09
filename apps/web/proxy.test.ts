@@ -8,10 +8,10 @@ import {
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { siteExists } from './lib/site-exists'
+import { lookUpSite } from './lib/site-lookup'
 import { config, proxy, SITE_PAGES } from './proxy'
 
-vi.mock('./lib/site-exists', () => ({ siteExists: vi.fn() }))
+vi.mock('./lib/site-lookup', () => ({ lookUpSite: vi.fn() }))
 
 function requestFor(host: string, path: string): NextRequest {
   return new NextRequest(`http://${host}${path}`, {
@@ -22,18 +22,18 @@ function requestFor(host: string, path: string): NextRequest {
 describe('proxy', () => {
   beforeEach(() => {
     vi.stubEnv('ROOT_DOMAIN', 'localhost')
-    vi.mocked(siteExists).mockResolvedValue(true)
+    vi.mocked(lookUpSite).mockResolvedValue({ kind: 'found' })
   })
 
   afterEach(() => {
     vi.unstubAllEnvs()
-    vi.mocked(siteExists).mockReset()
+    vi.mocked(lookUpSite).mockReset()
   })
 
   it('rewrites a showcase host to its site, kept out of search engines', async () => {
     const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', '/services'))
 
-    expect(siteExists).toHaveBeenCalledWith('menuiserie-lambert', '203.0.113.7')
+    expect(lookUpSite).toHaveBeenCalledWith('menuiserie-lambert', '203.0.113.7')
     expect(isRewrite(response)).toBe(true)
     expect(getRewrittenUrl(response)).toBe(
       'http://menuiserie-lambert.localhost:3000/sites/menuiserie-lambert/services',
@@ -85,13 +85,27 @@ describe('proxy', () => {
   })
 
   it('answers 404 to a showcase host whose site does not exist, before any render', async () => {
-    vi.mocked(siteExists).mockResolvedValue(false)
+    vi.mocked(lookUpSite).mockResolvedValue({ kind: 'missing' })
 
     const response = await proxy(requestFor('inconnu.localhost:3000', '/services'))
 
     expect(getRewrittenUrl(response)).toBe('http://inconnu.localhost:3000/sites/_introuvable')
     expect(response.status).toBe(404)
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  })
+
+  it('answers 503, uncached, when the API will not say whether the site exists', async () => {
+    vi.mocked(lookUpSite).mockResolvedValue({ kind: 'unavailable', retryAfterSeconds: 42 })
+
+    const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', '/services'))
+
+    expect(isRewrite(response)).toBe(false)
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('42')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    expect(await response.text()).toMatch(/momentanément indisponible/)
   })
 
   it('sends the API calls of a showcase host to the API itself, with the robots header', async () => {
@@ -104,7 +118,7 @@ describe('proxy', () => {
     // Not left to the next.config rewrite: Next drops the proxy's headers on an external rewrite.
     expect(getRewrittenUrl(response)).toBe('http://api:4000/api/files/public/a.webp?v=2')
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
-    expect(siteExists).not.toHaveBeenCalled()
+    expect(lookUpSite).not.toHaveBeenCalled()
   })
 
   it("lets Next's own files through on a showcase host, with the robots header", async () => {
@@ -115,7 +129,7 @@ describe('proxy', () => {
     expect(isRewrite(response)).toBe(false)
     expect(response.headers.get('x-middleware-next')).toBe('1')
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow')
-    expect(siteExists).not.toHaveBeenCalled()
+    expect(lookUpSite).not.toHaveBeenCalled()
   })
 
   it('hides the internal showcase routes on the root host', async () => {
@@ -152,7 +166,7 @@ describe('proxy', () => {
     expect(showcase.status).toBe(404)
     expect(isRewrite(showcase)).toBe(false)
     expect(showcase.headers.get('x-robots-tag')).toBe('noindex, nofollow')
-    expect(siteExists).not.toHaveBeenCalled()
+    expect(lookUpSite).not.toHaveBeenCalled()
   })
 
   it('serves /internal on the root host in development, where the API calls localhost:3000', async () => {
