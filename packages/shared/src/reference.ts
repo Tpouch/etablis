@@ -11,3 +11,10 @@ export function formatReference(year: number, sequence: number): string {
   }
   return `DEV-${String(year)}-${String(sequence).padStart(4, '0')}`
 }
+
+const yearFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' })
+
+/** The year of a reference made at `date`: references follow the calendar of French businesses. */
+export function referenceYear(date: Date): number {
+  return Number(yearFormat.format(date))
+}

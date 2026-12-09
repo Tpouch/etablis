@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatReference } from './reference'
+import { formatReference, referenceYear } from './reference'
 
 describe('formatReference', () => {
   it.each([
@@ -19,5 +19,16 @@ describe('formatReference', () => {
     [20260, 1],
   ])('rejects (%d, %d)', (year, sequence) => {
     expect(() => formatReference(year, sequence)).toThrow(RangeError)
+  })
+})
+
+describe('referenceYear', () => {
+  it.each([
+    ['2026-12-31T22:59:59Z', 2026],
+    // Already the new year in Paris.
+    ['2026-12-31T23:00:00Z', 2027],
+    ['2027-06-15T12:00:00Z', 2027],
+  ])('gives the year in Paris at %s', (date, year) => {
+    expect(referenceYear(new Date(date))).toBe(year)
   })
 })
