@@ -1,3 +1,4 @@
+import { MAX_PHOTO_BYTES, MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import type { NextConfig } from 'next'
 import { PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +14,12 @@ try {
   if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
 }
 
+// With a proxy, Next buffers every request body up to this size (10 MB by default), for the proxy
+// and for whatever serves the request after it, the `/api` rewrites included; the rest is cut off,
+// with only a warning. A quote request carries up to five photos of 8 MiB each: room for them, plus
+// 2 MiB for its other fields and the multipart framing.
+const MAX_REQUEST_BODY_BYTES = MAX_QUOTE_PHOTOS * MAX_PHOTO_BYTES + 2 * 1024 * 1024
+
 export default function nextConfig(phase: string): NextConfig {
   // `next build` writes rewrites into the build output, so the target is frozen at build time:
   // setting API_INTERNAL_URL only when the server starts changes nothing.
@@ -20,6 +27,7 @@ export default function nextConfig(phase: string): NextConfig {
   return {
     // The container image runs `server.js` from `.next/standalone`, with only the traced files.
     output: 'standalone',
+    experimental: { proxyClientMaxBodySize: MAX_REQUEST_BODY_BYTES },
     turbopack: {
       rules: {
         '*.css': {
