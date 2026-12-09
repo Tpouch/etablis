@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { formatReference, parseReference, referenceYear } from '@etabli/shared/reference'
 import { demoSlug } from '@etabli/shared/slug'
 import { eq, inArray, max } from 'drizzle-orm'
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core'
@@ -237,6 +238,7 @@ async function copyOrganization(tx: Tx, copy: Copy): Promise<void> {
     quoteRequest,
     requests.map((row) => ({
       ...own(row),
+      reference: movedReference(row.reference, at(row.createdAt)),
       serviceId: row.serviceId === null ? null : idOf(row.serviceId),
       consentAt: at(row.consentAt),
       readAt: atOrNull(row.readAt),
@@ -276,6 +278,15 @@ async function copyOrganization(tx: Tx, copy: Copy): Promise<void> {
     quoteRequestStatusHistory,
     history.map((row) => ({ ...own(row), quoteRequestId: idOf(row.quoteRequestId) })),
   )
+}
+
+/**
+ * A copied reference, in the year of its moved date: the inbox would otherwise list a request of
+ * this year as `DEV-<seed year>-…`. Its sequence is kept, so the references stay unique, and the
+ * next request takes the number after the highest of its year, as it would for any business.
+ */
+function movedReference(reference: string, createdAt: Date): string {
+  return formatReference(referenceYear(createdAt), parseReference(reference).sequence)
 }
 
 /**

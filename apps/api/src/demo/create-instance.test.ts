@@ -1,4 +1,6 @@
 import { DEMO_KEY_PATTERN } from '@etabli/shared/demo'
+import type { QuoteRequestCreate } from '@etabli/shared/quote-request'
+import { formatReference, parseReference, referenceYear } from '@etabli/shared/reference'
 import { and, eq, inArray, max } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { LAMBERT_ORG_ID, MOREL_ORG_ID } from '../../seed/seed'
@@ -16,12 +18,28 @@ import {
 import { InMemoryStorage } from '../../test/fakes'
 import { account, demoInstance, member, organization, quoteRequest, user } from '../db/schema'
 import type { AppDeps } from '../deps'
+import { createQuoteRequest } from '../quote-requests/create-quote-request'
 import { orgPrefix } from '../storage/keys'
 import { createInstance, signInToInstance } from './create-instance'
 
 const HOUR = 60 * 60 * 1000
 // Months after the seed was written: the copied inbox must still look recent.
 const NOW = new Date('2027-06-15T12:00:00Z')
+
+const quoteInput: QuoteRequestCreate = {
+  serviceId: null,
+  workType: 'Autre projet',
+  description: 'Remplacer les volets battants de la maison par des volets en mélèze.',
+  commune: 'Seynod (74600)',
+  budget: '2k_5k',
+  timeframe: 'within_month',
+  timeframeDependsOnOtherWork: false,
+  name: 'Claire Martin',
+  email: 'claire.martin@mail.example',
+  phone: '06 39 98 12 34',
+  contactPreference: 'phone',
+  consent: true,
+}
 
 const db = getTestDb()
 beforeAll(() => warmUpSeed(db), 60_000)
@@ -155,7 +173,8 @@ describe('createInstance', () => {
       .where(
         and(
           eq(quoteRequest.organizationId, organizationIds[0] ?? ''),
-          eq(quoteRequest.reference, 'DEV-2026-0142'),
+          // The template's DEV-2026-0142, moved to 2027.
+          eq(quoteRequest.reference, 'DEV-2027-0142'),
         ),
       )
     const shift = (copy?.createdAt.getTime() ?? 0) - (template?.createdAt.getTime() ?? 0)
@@ -164,6 +183,42 @@ describe('createInstance', () => {
     const dates = Object.values(rows).flatMap((list) => list.flatMap(datesOf))
     expect(dates.length).toBeGreaterThan(50)
     for (const date of dates) expect(date.getTime()).toBeLessThanOrEqual(NOW.getTime())
+  })
+
+  it('gives each copied reference the year of its moved date, and the next request follows on', async () => {
+    // Early January: the moved inbox straddles the new year.
+    const now = new Date('2027-01-03T12:00:00Z')
+    const deps = await setup({ now: () => now })
+    const referencesOf = async (orgId: string) =>
+      (
+        await db
+          .select({ reference: quoteRequest.reference, createdAt: quoteRequest.createdAt })
+          .from(quoteRequest)
+          .where(eq(quoteRequest.organizationId, orgId))
+      ).map(({ reference, createdAt }) => ({ ...parseReference(reference), createdAt }))
+    const templates = await referencesOf(LAMBERT_ORG_ID)
+
+    const created = await createInstance(deps)
+
+    const lambertId = created.organizationIds[0] ?? ''
+    const copies = await referencesOf(lambertId)
+    for (const copy of copies) expect(copy.year).toBe(referenceYear(copy.createdAt))
+    expect(new Set(copies.map((copy) => copy.year))).toEqual(new Set([2026, 2027]))
+    const sequences = (list: { sequence: number }[]) =>
+      list.map((row) => row.sequence).sort((a, b) => a - b)
+    expect(sequences(copies)).toEqual(sequences(templates))
+
+    const lastOf2027 = Math.max(
+      ...copies.filter((copy) => copy.year === 2027).map((copy) => copy.sequence),
+    )
+    const { reference } = await createQuoteRequest(
+      deps,
+      { id: lambertId, demoInstanceId: created.instanceId, name: 'Lambert', email: 'l@x.example' },
+      quoteInput,
+      [],
+      { error: () => undefined },
+    )
+    expect(reference).toBe(formatReference(2027, lastOf2027 + 1))
   })
 
   it('creates an owner of both copies, who lands on the Lambert copy once signed in', async () => {
