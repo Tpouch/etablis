@@ -157,7 +157,8 @@ jobs:
           test "$first" = "$second"
 
       # After the seed, so the pages and the photo exist. Sent from a container on
-      # etabli-edge, as Nginx Proxy Manager does: web publishes no port.
+      # etabli-edge, as Nginx Proxy Manager does: web publishes no port. It also runs a
+      # demo from start to end, with a quote request padded from a seed photo.
       - name: Request web as Nginx Proxy Manager would
         run: |
           PHOTO_PATH=$(docker compose exec -T postgres psql -U etabli -d etabli -tAc "select
@@ -165,8 +166,38 @@ jobs:
             from site_settings where hero_photo_key is not null limit 1")
           export PHOTO_PATH
           docker run --rm -i --network etabli-edge -e ROOT_DOMAIN -e PHOTO_PATH \
+            -v "$PWD/apps/api/seed/photos/dressing.jpg:/smoke/photo.jpg:ro" \
+            -e JPEG_FILE=/smoke/photo.jpg \
             "ghcr.io/tpouch/etablis-web:$IMAGE_TAG" node --input-type=module - \
             < infra/smoke-requests.mjs
+
+      # The API revalidates the showcase pages after a change on web's internal route,
+      # with its own WEB_INTERNAL_URL and REVALIDATE_SECRET. Its own client already ran
+      # when the smoke test ended its demo, and only logs a failure: none may be logged.
+      - name: Revalidate a showcase from the API
+        run: |
+          if docker compose logs api | grep 'Cache revalidation failed'; then
+            echo "The API failed to revalidate a showcase."
+            exit 1
+          fi
+          docker compose exec -T api node -e "
+            fetch(process.env.WEB_INTERNAL_URL + '/internal/revalidate', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-revalidate-secret': process.env.REVALIDATE_SECRET,
+              },
+              body: JSON.stringify({ tags: ['site:menuiserie-lambert'] }),
+            }).then(
+              (response) => {
+                console.log('POST /internal/revalidate from the api container:', response.status)
+                process.exit(response.status === 200 ? 0 : 1)
+              },
+              (error) => {
+                console.error(error)
+                process.exit(1)
+              },
+            )"
 
       # Last: the requests above made web write its caches.
       - name: Check that nothing wrote to a read-only filesystem

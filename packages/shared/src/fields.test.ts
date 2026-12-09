@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { emailSchema, phoneSchema, textField } from './fields'
+import { emailSchema, phoneSchema, singleLineField, textField } from './fields'
 
 function firstMessage(result: { error?: { issues: { message: string }[] } }): string | undefined {
   return result.error?.issues[0]?.message
@@ -36,6 +36,26 @@ describe('textField', () => {
 
   it('allows an empty value when the minimum is 0', () => {
     expect(textField(0, 10).parse('')).toBe('')
+  })
+})
+
+describe('singleLineField', () => {
+  const schema = singleLineField(2, 80)
+
+  it('trims the value and keeps the length rules of textField', () => {
+    expect(schema.parse('  Seynod (74600) ')).toBe('Seynod (74600)')
+    expect(firstMessage(schema.safeParse('a'))).toBe('Saisissez au moins 2 caractères.')
+  })
+
+  it.each(['Claire\nMartin', 'Claire\r\nMartin', 'Claire\tMartin', 'Claire\u0000', 'A\u007F'])(
+    'refuses the control characters of %j',
+    (value) => {
+      expect(firstMessage(schema.safeParse(value))).toBe('Saisissez ce champ sur une seule ligne.')
+    },
+  )
+
+  it('accepts accents and non-breaking spaces', () => {
+    expect(schema.parse('Élodie Faure')).toBe('Élodie Faure')
   })
 })
 

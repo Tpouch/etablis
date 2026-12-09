@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TEMPLATE_SLUGS } from '@etabli/shared/demo'
 import { canTransition } from '@etabli/shared/status'
 import { quoteRequestCreateSchema } from '@etabli/shared/quote-request'
 import { projectCreateSchema } from '@etabli/shared/project'
@@ -22,14 +23,7 @@ import {
 import { publicUrl } from '../src/storage/keys'
 import { getTestDb, truncateAll } from '../test/db'
 import { InMemoryStorage } from '../test/fakes'
-import {
-  LAMBERT_ORG_ID,
-  MOREL_ORG_ID,
-  SEED_EPOCH,
-  seedTemplates,
-  TEMPLATE_SLUGS,
-  TEMPLATES,
-} from './seed'
+import { LAMBERT_ORG_ID, MOREL_ORG_ID, SEED_EPOCH, seedTemplates, TEMPLATES } from './seed'
 import type { TemplateBusiness } from './data/template'
 
 const db = getTestDb()
@@ -94,6 +88,12 @@ beforeAll(async () => {
   await truncateAll(db)
   await seed()
 }, 60_000)
+
+describe('TEMPLATES', () => {
+  it('holds one business for each shared template slug, in the same order', () => {
+    expect(TEMPLATES.map((template) => template.slug)).toEqual([...TEMPLATE_SLUGS])
+  })
+})
 
 describe('seedTemplates', () => {
   it('creates the two template businesses', async () => {

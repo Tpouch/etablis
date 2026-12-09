@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { fileURLToPath } from 'node:url'
+import { MAX_PHOTO_BYTES, MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // Spied before the config is imported, so the developer's own .env stays out of the tests.
@@ -64,5 +65,12 @@ describe('next config', () => {
     expect(await apiRewrite(PHASE_DEVELOPMENT_SERVER)).toMatchObject({
       destination: 'http://localhost:4000/api/:path*',
     })
+  })
+
+  it('lets the proxy pass on a quote request with its five largest photos, whole', () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    const limit = nextConfig(PHASE_PRODUCTION_BUILD).experimental?.proxyClientMaxBodySize
+    expect(limit).toBeGreaterThan(MAX_QUOTE_PHOTOS * MAX_PHOTO_BYTES)
   })
 })

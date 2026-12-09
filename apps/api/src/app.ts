@@ -25,6 +25,7 @@ import projectsRoutes from './modules/projects/routes'
 import publicSiteRoutes from './modules/public-site/routes'
 import requestsRoutes from './modules/requests/routes'
 import siteRoutes from './modules/site/routes'
+import { compileTrustProxy } from './trust-proxy'
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -51,7 +52,7 @@ const modules = [
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: deps.env.NODE_ENV !== 'test',
-    trustProxy: deps.env.TRUST_PROXY,
+    trustProxy: compileTrustProxy(deps.env.TRUST_PROXY),
   })
 
   app.setValidatorCompiler(validatorCompiler)

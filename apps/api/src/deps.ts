@@ -37,7 +37,10 @@ export interface MailArchive {
   deleteByTag(tag: string): Promise<void>
 }
 
-/** Asks the web app to drop cached pages, e.g. tag `site:<slug>`. */
+/**
+ * Asks the web app to drop cached pages, e.g. tag `siteTag(slug)`. Throws when they could not be
+ * dropped: a caller that must not fail catches it.
+ */
 export interface Revalidator {
   revalidate(tags: string[]): Promise<void>
 }

@@ -21,6 +21,8 @@ describe('loadEnv', () => {
     expect(env.MAILPIT_API_URL).toBe('http://localhost:8025')
     expect(env.WEB_INTERNAL_URL).toBe('http://localhost:3000')
     expect(env.DEMO_SWEEP_ENABLED).toBe(true)
+    expect(env.DEMO_IDLE_MINUTES).toBe(120)
+    expect(env.DEMO_MAX_LIVE_INSTANCES).toBe(200)
     expect(env.TRUST_PROXY).toBe('loopback')
   })
 
@@ -29,10 +31,14 @@ describe('loadEnv', () => {
       ...required,
       PORT: '4100',
       DEMO_SWEEP_ENABLED: 'false',
+      DEMO_IDLE_MINUTES: '30',
+      DEMO_MAX_LIVE_INSTANCES: '50',
     })
 
     expect(env.PORT).toBe(4100)
     expect(env.DEMO_SWEEP_ENABLED).toBe(false)
+    expect(env.DEMO_IDLE_MINUTES).toBe(30)
+    expect(env.DEMO_MAX_LIVE_INSTANCES).toBe(50)
   })
 
   it('throws when DATABASE_URL is missing', () => {
