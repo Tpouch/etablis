@@ -1,3 +1,4 @@
+import { TEMPLATE_SLUGS } from '@etabli/shared/demo'
 import { photoRoleSchema, quoteStatusSchema } from '@etabli/shared/enums'
 import { projectCreateSchema } from '@etabli/shared/project'
 import {
@@ -14,7 +15,6 @@ import {
   servicesUpdateSchema,
   siteSettingsUpdateSchema,
 } from '@etabli/shared/site'
-import { slugSchema } from '@etabli/shared/slug'
 import { z } from 'zod'
 
 const date = z.iso.datetime().transform((value) => new Date(value))
@@ -36,7 +36,7 @@ const serviceFields = servicesUpdateSchema.shape.services.element.omit({ id: tru
  * staircases, captioned neutrally rather than claimed as the same one.
  */
 export const templateBusinessSchema = organizationProfileSchema.extend({
-  slug: slugSchema,
+  slug: z.enum(TEMPLATE_SLUGS),
   settings: siteSettingsUpdateSchema.omit({ profile: true }).extend({ heroPhoto: photoFile }),
   services: z.array(serviceFields.extend({ key, photo: photoFile.nullable() })).max(MAX_SERVICES),
   projects: z.array(

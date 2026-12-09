@@ -1,9 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { TEMPLATE_SLUGS } from '@etabli/shared/demo'
 import { formatReference, parseReference, referenceYear } from '@etabli/shared/reference'
 import { demoSlug } from '@etabli/shared/slug'
 import { eq, inArray, max } from 'drizzle-orm'
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core'
-import { TEMPLATE_SLUGS, templateOrgId } from '../../seed/seed'
+import { templateOrgId } from '../../seed/seed'
 import { createCredentialUser, signIn } from '../auth/users'
 import type { Db } from '../db/client'
 import {

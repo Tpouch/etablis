@@ -8,6 +8,13 @@ export const DEMO_KEY_PATTERN = /^[a-z2-7]{6}$/
 export const demoKeySchema = z.string().regex(DEMO_KEY_PATTERN)
 
 /**
+ * Slugs of the template businesses: the seeded showcase sites, which the product pages link to and
+ * every demo instance copies. The Lambert one comes first: its copy is where a demo opens.
+ */
+export const TEMPLATE_SLUGS = ['menuiserie-lambert', 'morel-paysage'] as const
+export type TemplateSlug = (typeof TEMPLATE_SLUGS)[number]
+
+/**
  * Answer to the creation of a demo instance. It is the only response that carries the password:
  * the password is random per instance and never stored in clear, so it cannot be read back later.
  */

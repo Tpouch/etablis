@@ -35,6 +35,10 @@ describe('templateBusinessSchema', () => {
     expect(errorPaths(morel)).toEqual([])
   })
 
+  it('refuses a slug that is not one of the shared template slugs', () => {
+    expect(errorPaths(lambertWith((c) => (c.slug = 'autre-entreprise')))).toEqual(['slug'])
+  })
+
   it('refuses contact details the site form would refuse', () => {
     expect(errorPaths(lambertWith((c) => (c.settings.phone = '12')))).toEqual(['settings.phone'])
     expect(errorPaths(lambertWith((c) => (c.settings.email = 'contact')))).toEqual([

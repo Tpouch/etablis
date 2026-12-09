@@ -9,7 +9,9 @@ import {
   demoMailSchema,
   demoMailSummarySchema,
   demoSessionSchema,
+  TEMPLATE_SLUGS,
 } from './demo'
+import { slugSchema } from './slug'
 
 const session: DemoSession = {
   key: 'ab2c7d',
@@ -113,5 +115,12 @@ describe('demo mails', () => {
     expect(summary).toMatchObject({ id: mail.id, subject: mail.subject })
     expect(summary).not.toHaveProperty('html')
     expect(summary).not.toHaveProperty('text')
+  })
+})
+
+describe('TEMPLATE_SLUGS', () => {
+  it('holds valid business slugs, Lambert first', () => {
+    for (const slug of TEMPLATE_SLUGS) expect(slugSchema.parse(slug)).toBe(slug)
+    expect(TEMPLATE_SLUGS[0]).toBe('menuiserie-lambert')
   })
 })
