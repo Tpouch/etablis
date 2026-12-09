@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { QuoteRequestCreate } from '@etabli/shared/quote-request'
-import { formatReference } from '@etabli/shared/reference'
+import { formatReference, referenceYear } from '@etabli/shared/reference'
 import { and, eq, like, sql } from 'drizzle-orm'
 import type { FastifyBaseLogger } from 'fastify'
 import {
@@ -30,13 +30,6 @@ export class UnknownServiceError extends Error {
     super('Choisissez un type de travaux proposé par cette entreprise.')
     this.name = 'UnknownServiceError'
   }
-}
-
-const yearFormat = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' })
-
-/** The year of a reference made at `now`: references follow the calendar of French businesses. */
-function referenceYear(now: Date): number {
-  return Number(yearFormat.format(now))
 }
 
 /** A request checked against its organization, with its photos ready to store. */

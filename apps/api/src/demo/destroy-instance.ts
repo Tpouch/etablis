@@ -1,3 +1,4 @@
+import { siteTag } from '@etabli/shared/revalidate'
 import { asc, eq } from 'drizzle-orm'
 import { demoInstance, organization, user } from '../db/schema'
 import type { AppDeps } from '../deps'
@@ -50,13 +51,14 @@ export async function endInstance(
 }
 
 /**
- * After the end has committed: drops the cached showcase pages, then deletes the files and the
- * mails, and sets `purged_at`. Every step can run again, so a failure (Mailpit or the web app
+ * After the end has committed: deletes the files and the mails, then drops the cached showcase
+ * pages, and sets `purged_at`. Every step can run again, so a failure (Mailpit or the web app
  * down) throws and the sweeper retries until `purged_at` is set. A running instance is never
  * purged.
  *
- * The pages are revalidated after the commit, so they cannot be rendered again from rows that
- * still look alive, and first, so the showcase sites answer 404 as soon as possible.
+ * The visitors' personal data (photos, mails) goes first, so a web app that cannot revalidate
+ * never holds it back. The pages are revalidated after the commit, so they cannot be rendered
+ * again from rows that still look alive.
  */
 export async function purgeInstance(deps: PurgeDeps, instanceId: string): Promise<void> {
   const [instance] = await deps.db
@@ -66,11 +68,11 @@ export async function purgeInstance(deps: PurgeDeps, instanceId: string): Promis
   if (!instance?.endedAt || instance.purgedAt) return
 
   const { key, organizations } = instance
-  if (organizations.length > 0) {
-    await deps.revalidator.revalidate(organizations.map((org) => `site:${org.slug}`))
-  }
   for (const org of organizations) await deps.storage.deletePrefix(orgPrefix(org.id))
   await deps.mailArchive.deleteByTag(demoMailTag(key))
+  if (organizations.length > 0) {
+    await deps.revalidator.revalidate(organizations.map((org) => siteTag(org.slug)))
+  }
   await deps.db
     .update(demoInstance)
     .set({ purgedAt: deps.now() })

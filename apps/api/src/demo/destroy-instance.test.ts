@@ -155,18 +155,20 @@ describe('destroyInstance', () => {
     )
     expect(await db.$count(user, eq(user.email, created.userEmail))).toBe(0)
     expect(await instanceRow(created.instanceId)).toMatchObject({ endedAt: NOW, purgedAt: null })
-    expect(revalidator.calls).toHaveLength(1)
+    expect(revalidator.calls).toHaveLength(0)
     expect(filesOfInstance()).toEqual([])
     expect(mailArchive.messages.map((message) => message.id)).toEqual(['a'])
 
     await destroyInstance(deps, created.instanceId)
+
+    expect(revalidator.calls).toHaveLength(1)
 
     expect(mailArchive.messages).toEqual([])
     expect(mailArchive.deleted).toEqual([`demo-${created.key}`])
     expect(await instanceRow(created.instanceId)).toMatchObject({ purgedAt: NOW })
   })
 
-  it('retries the cache revalidation until it succeeds', async () => {
+  it('deletes the files and the mails even when the revalidation fails, then retries it', async () => {
     class FlakyRevalidator extends RecordingRevalidator {
       failures = 1
       override async revalidate(tags: string[]): Promise<void> {
@@ -175,11 +177,15 @@ describe('destroyInstance', () => {
       }
     }
     const revalidator = new FlakyRevalidator()
-    const { deps } = await setup({ revalidator })
+    const { deps, storage, mailArchive } = await setup({ revalidator })
     const created = await createInstance(deps)
+    mailArchive.messages.push(mail('a', `demo-${created.key}`))
 
     await expect(destroyInstance(deps, created.instanceId)).rejects.toThrow('web is down')
     expect(await instanceRow(created.instanceId)).toMatchObject({ endedAt: NOW, purgedAt: null })
+    // A web app that cannot revalidate never holds back the deletion of personal data.
+    expect(created.organizationIds.flatMap((id) => keysUnder(storage, orgPrefix(id)))).toEqual([])
+    expect(mailArchive.messages).toEqual([])
 
     await purgeInstance(deps, created.instanceId)
 

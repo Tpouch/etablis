@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { TemplateSlug } from '@etabli/shared/demo'
 import { formatReference } from '@etabli/shared/reference'
 import { eq } from 'drizzle-orm'
 import type { PgTable, PgInsertValue } from 'drizzle-orm/pg-core'
@@ -29,16 +30,16 @@ const NAMESPACE = '6f1d3c52-8a4e-4b7f-9c21-5e0a7b3d9f14'
 export const SEED_EPOCH = new Date('2026-11-01T09:00:00Z')
 const REFERENCE_YEAR = 2026
 
-/** The template businesses, checked against their schema when loaded. */
+/**
+ * The template businesses, checked against their schema when loaded: one for each of the shared
+ * `TEMPLATE_SLUGS`, in the same order.
+ */
 export const TEMPLATES: readonly TemplateBusiness[] = [lambertContent, morelContent].map(
   (content) => templateBusinessSchema.parse(content),
 )
 
-/** Slugs of the template businesses, which demo instances copy. */
-export const TEMPLATE_SLUGS = TEMPLATES.map((template) => template.slug)
-
 /** Organization id of a template, stable across runs and databases. */
-export const templateOrgId = (slug: string): string => seedId(slug)
+export const templateOrgId = (slug: TemplateSlug): string => seedId(slug)
 
 export const LAMBERT_ORG_ID = templateOrgId('menuiserie-lambert')
 export const MOREL_ORG_ID = templateOrgId('morel-paysage')

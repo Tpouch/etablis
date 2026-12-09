@@ -3,7 +3,7 @@ import { siteViewSchema } from '@etabli/shared/site'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { apiGet } from './api'
-import { getSite, siteTag } from './site'
+import { getSite } from './site'
 
 vi.mock('./api', () => ({ apiGet: vi.fn() }))
 
@@ -33,9 +33,5 @@ describe('getSite', () => {
     await getSite('a/../b')
 
     expect(vi.mocked(apiGet).mock.calls[0]?.[0]).toBe('/api/public/sites/a%2F..%2Fb')
-  })
-
-  it('names the tag the API revalidates', () => {
-    expect(siteTag('morel-paysage')).toBe('site:morel-paysage')
   })
 })
