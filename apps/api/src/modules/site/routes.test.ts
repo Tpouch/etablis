@@ -1,5 +1,13 @@
+import { readFile } from 'node:fs/promises'
+import { apiErrorSchema } from '@etabli/shared/errors'
+import { MAX_PHOTO_BYTES } from '@etabli/shared/quote-request'
 import { siteTag } from '@etabli/shared/revalidate'
-import { siteEditSchema, type ServicesUpdate, type SiteSettingsUpdate } from '@etabli/shared/site'
+import {
+  siteEditSchema,
+  siteLogoSchema,
+  type ServicesUpdate,
+  type SiteSettingsUpdate,
+} from '@etabli/shared/site'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../../../test/app'
@@ -9,7 +17,9 @@ import { businessRows } from '../../../test/demo'
 import { InMemoryStorage, RecordingRevalidator } from '../../../test/fakes'
 import { insertRequest } from '../../../test/requests'
 import { insertSiteSettings } from '../../../test/sites'
-import { organization, quoteRequest, service } from '../../db/schema'
+import { png, type UploadFile, uploadForm } from '../../../test/uploads'
+import { demoInstance, organization, quoteRequest, service, siteSettings } from '../../db/schema'
+import { endInstance } from '../../demo/destroy-instance'
 import { loadSiteView } from '../../sites/load-site-view'
 import { publicKey } from '../../storage/keys'
 
@@ -43,7 +53,14 @@ async function setup() {
       headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
       ...(payload && { payload }),
     })
-  return { app, deps, revalidator, storage, a, b, send }
+  const upload = (path: string, files: UploadFile[]) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/app/site${path}`,
+      headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
+      payload: uploadForm(files),
+    })
+  return { app, deps, revalidator, storage, a, b, send, upload }
 }
 
 let context: Awaited<ReturnType<typeof setup>>
@@ -94,6 +111,21 @@ describe('organization isolation', () => {
     expect((await send('PUT', '', update)).statusCode).toBe(200)
 
     expect(await snapshot(b.orgId)).toEqual(before)
+  })
+
+  it('uploads and deletes only the active organization logo', async () => {
+    const { b, send, upload, storage } = context
+    const logoKey = publicKey(b.orgId, 'site', 'logo.webp')
+    await storage.put(logoKey, Buffer.from('logo'), 'image/webp')
+    await db.update(siteSettings).set({ logoKey }).where(eq(siteSettings.organizationId, b.orgId))
+    const before = await snapshot(b.orgId)
+
+    const uploaded = await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+    const deleted = await send('DELETE', '/logo')
+
+    expect([uploaded.statusCode, deleted.statusCode]).toEqual([200, 204])
+    expect(await snapshot(b.orgId)).toEqual(before)
+    expect([...storage.files.keys()]).toEqual([logoKey])
   })
 
   it('answers 404 to a service of another organization and changes neither', async () => {
@@ -299,5 +331,152 @@ describe('PUT /api/app/site/services', () => {
     })
 
     expect(response.statusCode).toBe(400)
+  })
+})
+
+const keyOfUrl = (url: string) => url.replace('/api/files/public/', 'orgs/')
+
+describe('POST /api/app/site/logo', () => {
+  it('stores a PNG as WebP, shows it on the site and drops the cached site', async () => {
+    const { a, upload, storage, revalidator } = context
+
+    const response = await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+
+    expect(response.statusCode).toBe(200)
+    const { logoUrl } = siteLogoSchema.strict().parse(response.json())
+    expect(logoUrl).toMatch(/\.webp$/)
+    expect(keyOfUrl(logoUrl)).toContain(`orgs/${a.orgId}/public/site/logo-`)
+    expect(storage.files.get(keyOfUrl(logoUrl))?.mime).toBe('image/webp')
+    expect((await loadSiteView(db, 'org-a'))?.settings.logoUrl).toBe(logoUrl)
+    expect(revalidator.calls).toEqual([[siteTag('org-a')]])
+  })
+
+  it('deletes the replaced file, once the new one is saved', async () => {
+    const { upload, storage } = context
+    const first = await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+    const oldUrl = siteLogoSchema.parse(first.json()).logoUrl
+    const seenAtDeletion: (string | null | undefined)[] = []
+    const remove = storage.delete.bind(storage)
+    storage.delete = async (key) => {
+      seenAtDeletion.push((await loadSiteView(db, 'org-a'))?.settings.logoUrl)
+      await remove(key)
+    }
+
+    const second = await upload('/logo', [{ field: 'logo', bytes: await png('blue') }])
+
+    const { logoUrl } = siteLogoSchema.parse(second.json())
+    expect(logoUrl).not.toBe(oldUrl)
+    expect(seenAtDeletion).toEqual([logoUrl])
+    expect([...storage.files.keys()]).toEqual([keyOfUrl(logoUrl)])
+  })
+
+  it('keeps the file when the same logo is sent twice', async () => {
+    const { upload, storage } = context
+    const file = { field: 'logo', bytes: await png('red') }
+
+    await upload('/logo', [file])
+    const { logoUrl } = siteLogoSchema.parse((await upload('/logo', [file])).json())
+
+    expect([...storage.files.keys()]).toEqual([keyOfUrl(logoUrl)])
+  })
+
+  it('refuses what is not one PNG or WebP logo, and stores nothing', async () => {
+    const { a, upload, storage, revalidator } = context
+    const before = await snapshot(a.orgId)
+    const logo = { field: 'logo', bytes: await png('red') }
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    const jpeg = await readFile(new URL('../../../test/fixtures/gps.jpg', import.meta.url))
+    const cases: [UploadFile[], number, string][] = [
+      [[{ field: 'logo', bytes: svg }], 415, 'unsupported_photo'],
+      [[{ field: 'logo', bytes: jpeg }], 415, 'unsupported_photo'],
+      [[{ field: 'logo', bytes: Buffer.alloc(MAX_PHOTO_BYTES + 1) }], 413, 'photo_too_large'],
+      [[logo, logo], 413, 'too_many_photos'],
+      [[{ ...logo, field: 'other' }], 400, 'invalid_request'],
+      [[], 400, 'invalid_request'],
+    ]
+
+    for (const [files, status, code] of cases) {
+      const response = await upload('/logo', files)
+
+      expect(response.statusCode).toBe(status)
+      expect(apiErrorSchema.parse(response.json()).error).toBe(code)
+    }
+    expect(await snapshot(a.orgId)).toEqual(before)
+    expect(storage.files.size).toBe(0)
+    expect(revalidator.calls).toEqual([])
+  })
+
+  it('answers 415 to a body that is not multipart', async () => {
+    const { app, deps, a } = context
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/app/site/logo',
+      headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
+      payload: { logo: 'x' },
+    })
+
+    expect(response.statusCode).toBe(415)
+    expect(apiErrorSchema.parse(response.json()).error).toBe('unsupported_media_type')
+  })
+
+  it('leaves no file behind when the organization has no site', async () => {
+    const { a, upload, storage } = context
+    await db.delete(siteSettings).where(eq(siteSettings.organizationId, a.orgId))
+
+    const response = await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+
+    expect(response.statusCode).toBe(404)
+    expect(storage.files.size).toBe(0)
+  })
+
+  it('answers 404 and leaves no file behind when the demo ends before the write', async () => {
+    const { a, deps, upload, storage } = context
+    const [instance] = await db
+      .insert(demoInstance)
+      .values({ key: 'abc234', userId: a.userId, expiresAt: new Date(Date.now() + 3600_000) })
+      .returning()
+    const instanceId = instance?.id ?? ''
+    await db
+      .update(organization)
+      .set({ demoInstanceId: instanceId })
+      .where(eq(organization.id, a.orgId))
+    const put = storage.put.bind(storage)
+    storage.put = async (key, bytes, mime) => {
+      await put(key, bytes, mime)
+      await endInstance(deps, instanceId)
+    }
+
+    const response = await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect(storage.files.size).toBe(0)
+  })
+
+  it('answers 429 past 60 uploads in 10 minutes', async () => {
+    const { upload } = context
+
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      expect((await upload('/logo', [])).statusCode).toBe(400)
+    }
+
+    expect((await upload('/logo', [])).statusCode).toBe(429)
+  })
+})
+
+describe('DELETE /api/app/site/logo', () => {
+  it('removes the logo and its file, and may be repeated', async () => {
+    const { send, upload, storage, revalidator } = context
+    await upload('/logo', [{ field: 'logo', bytes: await png('red') }])
+    revalidator.calls.length = 0
+
+    const response = await send('DELETE', '/logo')
+    const again = await send('DELETE', '/logo')
+
+    expect([response.statusCode, again.statusCode]).toEqual([204, 204])
+    expect((await loadSiteView(db, 'org-a'))?.settings.logoUrl).toBeNull()
+    expect(storage.files.size).toBe(0)
+    expect(revalidator.calls[0]).toEqual([siteTag('org-a')])
   })
 })

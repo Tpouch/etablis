@@ -104,3 +104,31 @@ export function replaceServices(
     return removed.map(({ photoKey }) => photoKey)
   })
 }
+
+/** The images of `site_settings`, by their key column. */
+export type SiteImage = 'logoKey' | 'heroPhotoKey'
+
+/**
+ * Points the site at another image, or at none, and returns the key it replaces. Throws a 404
+ * `Refusal` when the organization has no site.
+ */
+export function setSiteImage(
+  db: Db,
+  organizationId: string,
+  image: SiteImage,
+  key: string | null,
+): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    await lockOrganization(tx, organizationId)
+    const [previous] = await tx
+      .select({ key: siteSettings[image] })
+      .from(siteSettings)
+      .where(eq(siteSettings.organizationId, organizationId))
+    if (!previous) throw notFound()
+    await tx
+      .update(siteSettings)
+      .set({ [image]: key })
+      .where(eq(siteSettings.organizationId, organizationId))
+    return previous.key
+  })
+}

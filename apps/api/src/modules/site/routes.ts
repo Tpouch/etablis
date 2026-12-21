@@ -1,9 +1,31 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
 import { apiErrorSchema } from '@etabli/shared/errors'
-import { servicesUpdateSchema, siteEditSchema, siteSettingsUpdateSchema } from '@etabli/shared/site'
+import {
+  servicesUpdateSchema,
+  siteEditSchema,
+  siteLogoSchema,
+  siteSettingsUpdateSchema,
+} from '@etabli/shared/site'
+import type { FastifyRequest } from 'fastify'
+import { z } from 'zod'
 import { getOrg } from '../../plugins/tenancy'
 import { siteChanged } from '../../sites/site-changed'
-import { loadSiteEdit, replaceServices, updateSiteSettings } from './queries'
+import { type ProcessedImage, processLogo } from '../../storage/images'
+import { hashedName, publicKey, publicUrl } from '../../storage/keys'
+import { storeImage } from '../../storage/store-image'
+import {
+  readImageUpload,
+  UPLOAD_ERRORS,
+  UPLOAD_RATE_LIMIT,
+} from '../../multipart/read-image-upload'
+import {
+  loadSiteEdit,
+  replaceServices,
+  setSiteImage,
+  type SiteImage,
+  updateSiteSettings,
+} from './queries'
 
 /**
  * "Mon site" in the workspace, under `/api/app/site`. The tenancy plugin runs `requireActiveOrg`
@@ -11,7 +33,32 @@ import { loadSiteEdit, replaceServices, updateSiteSettings } from './queries'
  * pages of the showcase site.
  */
 const routes: FastifyPluginCallbackZod = (app, _options, done) => {
-  const { db } = app.deps
+  const { db, storage } = app.deps
+
+  /** Stores a new image of the site in place of the current one, and returns its URL. */
+  const replaceImage = async (
+    request: FastifyRequest,
+    column: SiteImage,
+    stem: string,
+    image: ProcessedImage,
+  ): Promise<string> => {
+    const orgId = getOrg(request).id
+    // The random part keeps the key new even when the same image is sent again.
+    const key = publicKey(orgId, 'site', hashedName(`${stem}-${randomUUID()}`, image.bytes))
+    const oldKey = await storeImage(
+      storage,
+      key,
+      image,
+      () => setSiteImage(db, orgId, column, key),
+      request.log,
+    )
+    await siteChanged(request, [oldKey])
+    return publicUrl(key)
+  }
+
+  const removeImage = async (request: FastifyRequest, column: SiteImage): Promise<void> => {
+    await siteChanged(request, [await setSiteImage(db, getOrg(request).id, column, null)])
+  }
 
   app.get(
     '/app/site',
@@ -47,6 +94,31 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
       const orgId = getOrg(request).id
       await siteChanged(request, await replaceServices(db, orgId, request.body))
       return loadSiteEdit(db, orgId)
+    },
+  )
+
+  app.post(
+    '/app/site/logo',
+    {
+      schema: {
+        // Multipart: one `logo` file.
+        consumes: ['multipart/form-data'],
+        response: { 200: siteLogoSchema, ...UPLOAD_ERRORS },
+      },
+      config: { rateLimit: UPLOAD_RATE_LIMIT },
+    },
+    async (request) => {
+      const { image } = await readImageUpload(request, 'logo', processLogo)
+      return { logoUrl: await replaceImage(request, 'logoKey', 'logo', image) }
+    },
+  )
+
+  app.delete(
+    '/app/site/logo',
+    { schema: { response: { 204: z.null(), 404: apiErrorSchema } } },
+    async (request, reply) => {
+      await removeImage(request, 'logoKey')
+      return reply.code(204).send(null)
     },
   )
   done()
