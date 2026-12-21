@@ -5,7 +5,7 @@ import { formatReference } from '@etabli/shared/reference'
 import { eq } from 'drizzle-orm'
 import type { PgTable, PgInsertValue } from 'drizzle-orm/pg-core'
 import { v5 as uuidv5 } from 'uuid'
-import type { Db } from '../src/db/client'
+import type { Tx } from '../src/db/client'
 import {
   organization,
   project,
@@ -245,8 +245,6 @@ async function seedTemplate(
   // Only once the new rows are committed: a failed run leaves the old rows and their files whole.
   for (const key of previousKeys) if (!files.has(key)) await storage.delete(key)
 }
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Every file an organization's rows point at. */
 async function storageKeys(tx: Tx, orgId: string): Promise<string[]> {

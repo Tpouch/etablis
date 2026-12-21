@@ -12,7 +12,7 @@ import {
 } from '../db/schema'
 import type { AppDeps } from '../deps'
 import { buildQuoteMails } from '../mail/quote-mails'
-import type { Db } from '../db/client'
+import type { Db, Tx } from '../db/client'
 import { type ProcessedImage, processImage } from '../storage/images'
 import { hashedName, privateKey } from '../storage/keys'
 
@@ -150,8 +150,6 @@ export async function createQuoteRequest(
   await sendMails(deps, org, input, { reference, workType, photoCount: files.length }, log)
   return { id, reference }
 }
-
-type Tx = Parameters<Parameters<AppDeps['db']['transaction']>[0]>[0]
 
 /** The organization's next reference for `year`. Call it under the organization's lock. */
 async function nextReference(tx: Tx, organizationId: string, year: number): Promise<string> {
