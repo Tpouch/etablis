@@ -1,4 +1,6 @@
+import type { PhotoRole } from '@etabli/shared/enums'
 import {
+  MAX_PROJECT_PHOTOS,
   MAX_PROJECTS,
   type Project,
   type ProjectCreate,
@@ -168,4 +170,71 @@ export function deleteProject(db: Db, organizationId: string, id: string): Promi
     await numberProjects(tx, organizationId, await projectPlaces(tx, organizationId))
     return photos.map(({ storageKey }) => storageKey)
   })
+}
+
+/**
+ * Adds a photo after the others of the project. A project shows one "before" and one "after": the
+ * new photo takes its role from the one that held it. Throws a 409 `Refusal` past the limit.
+ */
+export function addProjectPhoto(
+  db: Db,
+  organizationId: string,
+  projectId: string,
+  photo: { id: string; storageKey: string; role: PhotoRole | null },
+): Promise<void> {
+  const ofProject = and(
+    eq(projectPhoto.organizationId, organizationId),
+    eq(projectPhoto.projectId, projectId),
+  )
+  return db.transaction(async (tx) => {
+    await lockOrganization(tx, organizationId)
+    const [owner] = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(byIdInOrganization(organizationId, projectId))
+    if (!owner) throw notFound()
+    const positions = await tx
+      .select({ position: projectPhoto.position })
+      .from(projectPhoto)
+      .where(ofProject)
+    if (positions.length >= MAX_PROJECT_PHOTOS) {
+      throw new Refusal(409, {
+        error: 'too_many_project_photos',
+        message: `Une réalisation a ${String(MAX_PROJECT_PHOTOS)} photos au plus : supprimez-en une pour en ajouter.`,
+      })
+    }
+    if (photo.role !== null) {
+      await tx
+        .update(projectPhoto)
+        .set({ role: null })
+        .where(and(ofProject, eq(projectPhoto.role, photo.role)))
+    }
+    await tx.insert(projectPhoto).values({
+      ...photo,
+      organizationId,
+      projectId,
+      position: Math.max(-1, ...positions.map(({ position }) => position)) + 1,
+    })
+  })
+}
+
+/** Deletes a photo of the project and returns its key. */
+export async function deleteProjectPhoto(
+  db: Db,
+  organizationId: string,
+  projectId: string,
+  photoId: string,
+): Promise<string> {
+  const [deleted] = await db
+    .delete(projectPhoto)
+    .where(
+      and(
+        eq(projectPhoto.organizationId, organizationId),
+        eq(projectPhoto.projectId, projectId),
+        eq(projectPhoto.id, photoId),
+      ),
+    )
+    .returning({ storageKey: projectPhoto.storageKey })
+  if (!deleted) throw notFound()
+  return deleted.storageKey
 }

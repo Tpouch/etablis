@@ -1,4 +1,6 @@
+import { apiErrorSchema } from '@etabli/shared/errors'
 import {
+  MAX_PROJECT_PHOTOS,
   MAX_PROJECTS,
   type Project,
   type ProjectCreate,
@@ -14,7 +16,8 @@ import { getTestDb, truncateAll } from '../../../test/db'
 import { businessRows } from '../../../test/demo'
 import { InMemoryStorage, RecordingRevalidator } from '../../../test/fakes'
 import { insertSiteSettings } from '../../../test/sites'
-import { project, projectPhoto } from '../../db/schema'
+import { png, type UploadFile, uploadForm } from '../../../test/uploads'
+import { organization, project, projectPhoto } from '../../db/schema'
 import { loadSiteView } from '../../sites/load-site-view'
 import { publicKey } from '../../storage/keys'
 
@@ -47,7 +50,14 @@ async function setup() {
       headers,
       ...(payload && { payload }),
     })
-  return { app, headers, revalidator, storage, a, b, send }
+  const upload = (projectId: string, files: UploadFile[], fields?: Record<string, string>) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/app/projects/${projectId}/photos`,
+      headers,
+      payload: uploadForm(files, fields),
+    })
+  return { app, revalidator, storage, a, b, send, upload }
 }
 
 let context: Awaited<ReturnType<typeof setup>>
@@ -100,6 +110,28 @@ describe('organization isolation', () => {
       expect(response.json()).toEqual({ error: 'not_found' })
     }
     expect(await businessRows(db, [b.orgId])).toEqual(before)
+    expect(storage.files.size).toBe(1)
+    expect(revalidator.calls).toEqual([])
+  })
+
+  it('answers 404 to the photos of another organization, leaving them whole', async () => {
+    const { a, b, send, upload, storage, revalidator } = context
+    const [own = ''] = await insertProjects(a.orgId, ['Un'])
+    const [foreign = ''] = await insertProjects(b.orgId, ['Terrasse'])
+    const photoId = await insertPhoto(b.orgId, foreign, publicKey(b.orgId, 'projects', 'a.webp'))
+    const before = await businessRows(db, [a.orgId, b.orgId])
+
+    const responses = [
+      await upload(foreign, [{ field: 'photo', bytes: await png('red') }]),
+      await send('DELETE', `/${foreign}/photos/${photoId}`),
+      await send('DELETE', `/${own}/photos/${photoId}`),
+    ]
+
+    for (const response of responses) {
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({ error: 'not_found' })
+    }
+    expect(await businessRows(db, [a.orgId, b.orgId])).toEqual(before)
     expect(storage.files.size).toBe(1)
     expect(revalidator.calls).toEqual([])
   })
@@ -328,5 +360,136 @@ describe('DELETE /api/app/projects/:id', () => {
     expect((await send('DELETE', `/${id}`)).statusCode).toBe(204)
 
     expect([...storage.files.keys()]).toEqual([shared])
+  })
+})
+
+const keyOfUrl = (url = '') => url.replace('/api/files/public/', 'orgs/')
+
+describe('POST /api/app/projects/:id/photos', () => {
+  it('adds photos in order with their role, and drops the cached site', async () => {
+    const { a, upload, storage, revalidator } = context
+    const [id = ''] = await insertProjects(a.orgId, ['Un'])
+
+    await upload(id, [{ field: 'photo', bytes: await png('red') }], { role: 'before' })
+    await upload(id, [{ field: 'photo', bytes: await png('blue') }], { role: 'after' })
+    // An empty role, as a form sends "none".
+    const response = await upload(id, [{ field: 'photo', bytes: await png('green') }], { role: '' })
+
+    expect(response.statusCode).toBe(200)
+    const { photos } = projectSchema.parse(response.json())
+    expect(photos.map(({ role }) => role)).toEqual(['before', 'after', null])
+    expect([...storage.files.keys()]).toEqual(photos.map(({ url }) => keyOfUrl(url)))
+    expect(keyOfUrl(photos[0]?.url)).toContain(`orgs/${a.orgId}/public/projects/${id}/`)
+    expect((await loadSiteView(db, 'org-a'))?.projects[0]?.photos).toEqual(
+      photos.map(({ url, role }) => ({ url, role })),
+    )
+    expect(revalidator.calls).toHaveLength(3)
+    expect(revalidator.calls[0]).toEqual([siteTag('org-a')])
+  })
+
+  it('gives the role to the new photo when another one holds it', async () => {
+    const { a, upload } = context
+    const [id = '', other = ''] = await insertProjects(a.orgId, ['Un', 'Deux'])
+    const bytes = await png('red')
+    await upload(other, [{ field: 'photo', bytes }], { role: 'before' })
+    await upload(id, [{ field: 'photo', bytes }], { role: 'before' })
+
+    const response = await upload(id, [{ field: 'photo', bytes }], { role: 'before' })
+
+    const { photos } = projectSchema.parse(response.json())
+    expect(photos.map(({ role }) => role)).toEqual([null, 'before'])
+    expect((await listProjects())[1]?.photos.map(({ role }) => role)).toEqual(['before'])
+  })
+
+  it('refuses an unknown role, a missing file and a file that is not an image', async () => {
+    const { a, upload, storage, revalidator } = context
+    const [id = ''] = await insertProjects(a.orgId, ['Un'])
+    const photo = { field: 'photo', bytes: await png('red') }
+
+    const badRole = await upload(id, [photo], { role: 'during' })
+    const noFile = await upload(id, [], { role: 'before' })
+    const html = await upload(id, [{ field: 'photo', bytes: Buffer.from('<html></html>') }])
+
+    expect(badRole.statusCode).toBe(400)
+    expect(apiErrorSchema.parse(badRole.json()).issues).toEqual([
+      { path: ['role'], message: 'Choisissez avant ou après.' },
+    ])
+    expect(noFile.statusCode).toBe(400)
+    expect(apiErrorSchema.parse(noFile.json()).issues?.[0]?.path).toEqual(['photo'])
+    expect(html.statusCode).toBe(415)
+    expect((await listProjects())[0]?.photos).toEqual([])
+    expect(storage.files.size).toBe(0)
+    expect(revalidator.calls).toEqual([])
+  })
+
+  it('answers 409 past the photo limit, leaving no file behind', async () => {
+    const { a, upload, storage } = context
+    const [id = ''] = await insertProjects(a.orgId, ['Un'])
+    const key = publicKey(a.orgId, 'projects', id, 'a.webp')
+    for (let position = 0; position < MAX_PROJECT_PHOTOS; position += 1) {
+      await insertPhoto(a.orgId, id, key, { position })
+    }
+
+    const response = await upload(id, [{ field: 'photo', bytes: await png('red') }])
+
+    expect(response.statusCode).toBe(409)
+    expect(apiErrorSchema.parse(response.json()).error).toBe('too_many_project_photos')
+    expect([...storage.files.keys()]).toEqual([key])
+  })
+})
+
+describe('POST /api/app/projects/:id/photos, at its limits', () => {
+  it('leaves no file behind when the organization is deleted before the write', async () => {
+    const { a, upload, storage } = context
+    const [id = ''] = await insertProjects(a.orgId, ['Un'])
+    const put = storage.put.bind(storage)
+    storage.put = async (key, bytes, mime) => {
+      await put(key, bytes, mime)
+      await db.delete(organization).where(eq(organization.id, a.orgId))
+    }
+
+    const response = await upload(id, [{ field: 'photo', bytes: await png('red') }])
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect(storage.files.size).toBe(0)
+  })
+
+  it('answers 429 past 60 uploads in 10 minutes', async () => {
+    const { upload } = context
+
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      expect((await upload('nope', [])).statusCode).toBe(404)
+    }
+
+    expect((await upload('nope', [])).statusCode).toBe(429)
+  })
+})
+
+describe('DELETE /api/app/projects/:id/photos/:photoId', () => {
+  it('deletes the photo and its file, and returns the project', async () => {
+    const { a, send, storage, revalidator } = context
+    const [id = ''] = await insertProjects(a.orgId, ['Un'])
+    const keptKey = publicKey(a.orgId, 'projects', id, 'b.webp')
+    const removed = await insertPhoto(a.orgId, id, publicKey(a.orgId, 'projects', id, 'a.webp'))
+    const kept = await insertPhoto(a.orgId, id, keptKey, { position: 1 })
+
+    const response = await send('DELETE', `/${id}/photos/${removed}`)
+
+    expect(response.statusCode).toBe(200)
+    expect(projectSchema.parse(response.json()).photos.map((photo) => photo.id)).toEqual([kept])
+    expect([...storage.files.keys()]).toEqual([keptKey])
+    expect(revalidator.calls).toEqual([[siteTag('org-a')]])
+  })
+
+  it('answers 404 to a photo of another project, and keeps it', async () => {
+    const { a, send, storage } = context
+    const [id = '', other = ''] = await insertProjects(a.orgId, ['Un', 'Deux'])
+    const photoId = await insertPhoto(a.orgId, other, publicKey(a.orgId, 'projects', 'a.webp'))
+
+    expect((await send('DELETE', `/${id}/photos/${photoId}`)).statusCode).toBe(404)
+
+    expect((await listProjects())[1]?.photos).toHaveLength(1)
+    expect(storage.files.size).toBe(1)
   })
 })
