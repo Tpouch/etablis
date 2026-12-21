@@ -43,3 +43,6 @@ export const projectSchema = projectCreateSchema.extend({
   ),
 })
 export type Project = z.infer<typeof projectSchema>
+
+/** The most projects a business may have. */
+export const MAX_PROJECTS = 50
