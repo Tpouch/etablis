@@ -99,6 +99,9 @@ export async function createQuoteRequest(
     for (const { key, image } of files) await storage.put(key, image.bytes, image.mime)
     reference = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${org.id}))`)
+      // The business may have removed the service since the check above. The lock keeps it until
+      // the request that references it is saved.
+      if (input.serviceId !== null) await lockService(tx, org.id, input.serviceId)
       const next = await nextReference(tx, org.id, year)
 
       await tx.insert(quoteRequest).values({
@@ -168,17 +171,28 @@ async function nextReference(tx: Tx, organizationId: string, year: number): Prom
   return formatReference(year, (last?.sequence ?? 0) + 1)
 }
 
+/** Keeps a visible service from being deleted during the transaction, or throws if it is gone. */
+async function lockService(tx: Tx, organizationId: string, serviceId: string): Promise<void> {
+  const [locked] = await tx
+    .select({ id: service.id })
+    .from(service)
+    .where(visibleService(organizationId, serviceId))
+    .for('key share')
+  if (!locked) throw new UnknownServiceError()
+}
+
+const visibleService = (organizationId: string, serviceId: string) =>
+  and(
+    eq(service.organizationId, organizationId),
+    eq(service.id, serviceId),
+    eq(service.visible, true),
+  )
+
 async function serviceTitle(db: Db, organizationId: string, serviceId: string): Promise<string> {
   const [found] = await db
     .select({ title: service.title })
     .from(service)
-    .where(
-      and(
-        eq(service.organizationId, organizationId),
-        eq(service.id, serviceId),
-        eq(service.visible, true),
-      ),
-    )
+    .where(visibleService(organizationId, serviceId))
   if (!found) throw new UnknownServiceError()
   return found.title
 }

@@ -297,6 +297,31 @@ describe('POST /api/public/sites/:slug/quote-requests', () => {
     expect(await requestsOf(orgId)).toBe(1)
   })
 
+  it('answers 400 when the service is removed while the request is sent, and keeps no photo', async () => {
+    const { post, orgId, requestsOf, storage, mailer } = await setup()
+    const [own] = await db
+      .insert(service)
+      .values({ organizationId: orgId, title: 'Cuisines', description: '', position: 0 })
+      .returning()
+    // The photos are stored once the request is checked, just before it is saved.
+    const put = storage.put.bind(storage)
+    storage.put = async (key, bytes, mime) => {
+      await put(key, bytes, mime)
+      await db.delete(service).where(eq(service.organizationId, orgId))
+    }
+
+    const response = await post(form({ ...payload, serviceId: own?.id }, [jpeg]))
+
+    expect(response.statusCode).toBe(400)
+    expect(errorOf(response)).toMatchObject({
+      error: 'invalid_request',
+      issues: [{ path: ['serviceId'] }],
+    })
+    expect(await requestsOf(orgId)).toBe(0)
+    expect(storage.files.size).toBe(0)
+    expect(mailer.sent).toHaveLength(0)
+  })
+
   it('answers a valid request with a filled honeypot with a decoy, and records and sends nothing', async () => {
     const { post, orgId, requestsOf, mailer, storage } = await setup()
     const bot = { ...payload, website: 'https://spam.example' }

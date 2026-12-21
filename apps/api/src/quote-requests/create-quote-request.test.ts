@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { QuoteRequestCreate } from '@etabli/shared/quote-request'
 import { formatReference } from '@etabli/shared/reference'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestApp } from '../../test/app'
@@ -216,6 +216,38 @@ describe('createQuoteRequest', () => {
       ).rejects.toThrow(UnknownServiceError)
     }
     expect(await db.$count(quoteRequest)).toBe(1)
+  })
+
+  it('waits for a service being removed, then refuses the request', async () => {
+    const { deps } = await setup()
+    const org = await businessOrg('atelier-a')
+    const [own] = await db
+      .insert(service)
+      .values({ organizationId: org.id, title: 'Cuisines', description: '', position: 0 })
+      .returning()
+    let outcome: Promise<unknown> = Promise.resolve()
+
+    await db.transaction(async (tx) => {
+      await tx.delete(service).where(eq(service.organizationId, org.id))
+      outcome = createQuoteRequest(
+        deps,
+        org,
+        { ...input, serviceId: own?.id ?? null },
+        [],
+        log,
+      ).catch((error: unknown) => error)
+      // Commit the removal only once the request waits for it.
+      await vi.waitFor(async () => {
+        const { rows } = await db.execute(
+          sql`select 1 from pg_stat_activity
+              where datname = current_database() and wait_event_type = 'Lock'`,
+        )
+        expect(rows).toHaveLength(1)
+      })
+    })
+
+    expect(await outcome).toBeInstanceOf(UnknownServiceError)
+    expect(await db.$count(quoteRequest)).toBe(0)
   })
 
   it('mails the customer and the business', async () => {
