@@ -15,6 +15,7 @@ import {
   UnknownServiceError,
   validateQuoteRequest,
 } from '../../quote-requests/create-quote-request'
+import { IPV6_SUBNET } from '../../rate-limit'
 import { invalidRequest, Refusal } from '../../refusal'
 import { findSite, loadSiteView } from '../../sites/load-site-view'
 import { compileTrustProxy } from '../../trust-proxy'
@@ -23,9 +24,6 @@ import { type UploadMessages, uploadRefusal } from '../../multipart/upload-refus
 const paramsSchema = z.object({ slug: z.string() })
 
 const SITE_NOT_FOUND = { error: 'site_not_found' } as const
-
-// Per IP; IPv6 clients are counted per /64, the block one subscriber usually holds.
-const IPV6_SUBNET = 64
 
 const UPLOAD_MESSAGES: UploadMessages = {
   tooManyFiles: `Envoyez ${String(MAX_QUOTE_PHOTOS)} photos au plus.`,
