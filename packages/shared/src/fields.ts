@@ -18,12 +18,12 @@ function formatCount(count: number): string {
   return count.toLocaleString('fr-FR').replaceAll('\u202F', NBSP)
 }
 
-/** A trimmed free-text field of `min` to `max` characters, with French error messages. */
-export function textField(
-  min: number,
-  max: number,
-  messages: { tooShort?: string; tooLong?: string } = {},
-) {
+interface LengthMessages {
+  tooShort?: string
+  tooLong?: string
+}
+
+function boundedField(min: number, max: number, messages: LengthMessages) {
   const tooShort =
     messages.tooShort ??
     (min <= 1 ? REQUIRED : `Saisissez au moins ${formatCount(min)} caractères.`)
@@ -36,15 +36,21 @@ export function textField(
 }
 
 /**
+ * A trimmed free-text field of `min` to `max` characters, with French error messages. It may hold
+ * line breaks, but never the NUL character: Postgres cannot store it.
+ */
+export function textField(min: number, max: number, messages: LengthMessages = {}) {
+  return boundedField(min, max, messages).refine((value) => !value.includes('\0'), {
+    error: 'Ce champ contient un caractère non autorisé.',
+  })
+}
+
+/**
  * A `textField` that fits on one line: no line break, tab or other control character. Such a
  * value may end up in a mail header (a subject), where a line break would start a new header.
  */
-export function singleLineField(
-  min: number,
-  max: number,
-  messages: { tooShort?: string; tooLong?: string } = {},
-) {
-  return textField(min, max, messages).regex(/^\P{Cc}*$/u, {
+export function singleLineField(min: number, max: number, messages: LengthMessages = {}) {
+  return boundedField(min, max, messages).regex(/^\P{Cc}*$/u, {
     error: 'Saisissez ce champ sur une seule ligne.',
   })
 }

@@ -248,3 +248,18 @@ describe('siteLogoSchema', () => {
     expect(siteLogoSchema.safeParse({ logoUrl: '/logo.webp' }).success).toBe(false)
   })
 })
+
+describe('single-line fields', () => {
+  it.each(['name', 'shortName', 'trade', 'city'])('refuses a line break in %s', (field) => {
+    const result = organizationProfileSchema.safeParse({ ...profile, [field]: 'Un\nDeux' })
+    expect(result.error?.issues.map(({ path }) => path)).toEqual([[field]])
+  })
+
+  it('refuses a line break in a commune or a service title', () => {
+    const communes = [{ name: 'Un\nDeux', band: 'lt15' }]
+    const service = { title: 'Un\nDeux', description: '', bullets: [], visible: true }
+
+    expect(serviceAreaSchema.safeParse({ communes }).success).toBe(false)
+    expect(servicesUpdateSchema.safeParse({ services: [service] }).success).toBe(false)
+  })
+})

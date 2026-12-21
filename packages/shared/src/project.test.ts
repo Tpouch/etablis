@@ -83,3 +83,14 @@ describe('projectUpdateSchema', () => {
     expect(projectUpdateSchema.safeParse({ year: 1800 }).success).toBe(false)
   })
 })
+
+describe('single-line fields', () => {
+  it.each(['title', 'category', 'city'])('refuses a line break in %s', (field) => {
+    const result = projectCreateSchema.safeParse({ ...create, [field]: 'Un\nDeux' })
+    expect(result.error?.issues.map(({ path }) => path)).toEqual([[field]])
+  })
+
+  it('accepts a line break in the description', () => {
+    expect(projectCreateSchema.safeParse({ ...create, description: 'Un\nDeux' }).success).toBe(true)
+  })
+})
