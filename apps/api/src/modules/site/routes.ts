@@ -4,6 +4,7 @@ import { apiErrorSchema } from '@etabli/shared/errors'
 import {
   servicesUpdateSchema,
   siteEditSchema,
+  siteHeroPhotoSchema,
   siteLogoSchema,
   siteSettingsUpdateSchema,
 } from '@etabli/shared/site'
@@ -11,7 +12,7 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { getOrg } from '../../plugins/tenancy'
 import { siteChanged } from '../../sites/site-changed'
-import { type ProcessedImage, processLogo } from '../../storage/images'
+import { type ProcessedImage, processImage, processLogo } from '../../storage/images'
 import { hashedName, publicKey, publicUrl } from '../../storage/keys'
 import { storeImage } from '../../storage/store-image'
 import {
@@ -118,6 +119,31 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
     { schema: { response: { 204: z.null(), 404: apiErrorSchema } } },
     async (request, reply) => {
       await removeImage(request, 'logoKey')
+      return reply.code(204).send(null)
+    },
+  )
+
+  app.post(
+    '/app/site/hero-photo',
+    {
+      schema: {
+        // Multipart: one `photo` file.
+        consumes: ['multipart/form-data'],
+        response: { 200: siteHeroPhotoSchema, ...UPLOAD_ERRORS },
+      },
+      config: { rateLimit: UPLOAD_RATE_LIMIT },
+    },
+    async (request) => {
+      const { image } = await readImageUpload(request, 'photo', processImage)
+      return { heroPhotoUrl: await replaceImage(request, 'heroPhotoKey', 'hero', image) }
+    },
+  )
+
+  app.delete(
+    '/app/site/hero-photo',
+    { schema: { response: { 204: z.null(), 404: apiErrorSchema } } },
+    async (request, reply) => {
+      await removeImage(request, 'heroPhotoKey')
       return reply.code(204).send(null)
     },
   )

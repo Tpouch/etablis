@@ -4,6 +4,7 @@ import { MAX_PHOTO_BYTES } from '@etabli/shared/quote-request'
 import { siteTag } from '@etabli/shared/revalidate'
 import {
   siteEditSchema,
+  siteHeroPhotoSchema,
   siteLogoSchema,
   type ServicesUpdate,
   type SiteSettingsUpdate,
@@ -478,5 +479,63 @@ describe('DELETE /api/app/site/logo', () => {
     expect((await loadSiteView(db, 'org-a'))?.settings.logoUrl).toBeNull()
     expect(storage.files.size).toBe(0)
     expect(revalidator.calls[0]).toEqual([siteTag('org-a')])
+  })
+})
+
+describe('/api/app/site/hero-photo', () => {
+  it('stores a photo, shows it on the site, then removes it with its file', async () => {
+    const { a, send, upload, storage, revalidator } = context
+
+    const uploaded = await upload('/hero-photo', [{ field: 'photo', bytes: await png('red') }])
+
+    expect(uploaded.statusCode).toBe(200)
+    const { heroPhotoUrl } = siteHeroPhotoSchema.strict().parse(uploaded.json())
+    expect(keyOfUrl(heroPhotoUrl)).toContain(`orgs/${a.orgId}/public/site/hero-`)
+    expect([...storage.files.keys()]).toEqual([keyOfUrl(heroPhotoUrl)])
+    expect((await loadSiteView(db, 'org-a'))?.settings).toMatchObject({
+      heroPhotoUrl,
+      logoUrl: null,
+    })
+
+    const deleted = await send('DELETE', '/hero-photo')
+
+    expect(deleted.statusCode).toBe(204)
+    expect((await loadSiteView(db, 'org-a'))?.settings.heroPhotoUrl).toBeNull()
+    expect(storage.files.size).toBe(0)
+    expect(revalidator.calls).toEqual([[siteTag('org-a')], [siteTag('org-a')]])
+  })
+
+  it('accepts a JPEG, which a logo does not', async () => {
+    const jpeg = await readFile(new URL('../../../test/fixtures/gps.jpg', import.meta.url))
+
+    const response = await context.upload('/hero-photo', [{ field: 'photo', bytes: jpeg }])
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('keeps a replaced file another row still uses', async () => {
+    const { a, upload, storage } = context
+    const heroPhotoKey = publicKey(a.orgId, 'site', 'seeded.webp')
+    await storage.put(heroPhotoKey, Buffer.from('x'), 'image/webp')
+    await db
+      .update(siteSettings)
+      .set({ heroPhotoKey })
+      .where(eq(siteSettings.organizationId, a.orgId))
+    await insertServices(a.orgId, [{ photoKey: heroPhotoKey }])
+
+    await upload('/hero-photo', [{ field: 'photo', bytes: await png('red') }])
+
+    expect([...storage.files.keys()]).toContain(heroPhotoKey)
+    expect(storage.files.size).toBe(2)
+  })
+
+  it('answers 429 past 60 uploads in 10 minutes', async () => {
+    const { upload } = context
+
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      expect((await upload('/hero-photo', [])).statusCode).toBe(400)
+    }
+
+    expect((await upload('/hero-photo', [])).statusCode).toBe(429)
   })
 })
