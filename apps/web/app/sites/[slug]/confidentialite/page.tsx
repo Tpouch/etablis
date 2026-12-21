@@ -18,7 +18,7 @@ export default async function PrivacyPage({ params }: PageProps<'/sites/[slug]/c
       <PageHeading
         current="Politique de confidentialité"
         title="Politique de confidentialité."
-        lead="Mise à jour le 7 décembre 2026."
+        lead="Mise à jour le 21 décembre 2026."
       />
       <LegalSections
         sections={[
@@ -26,11 +26,18 @@ export default async function PrivacyPage({ params }: PageProps<'/sites/[slug]/c
             id: 'donnees-collectees',
             title: 'Données collectées',
             body: (
-              <p>
-                Lorsque vous demandez un devis{NBSP}: nom, adresse e-mail, téléphone, commune du
-                chantier, description du projet, budget, délai et photos facultatives. Rien d'autre,
-                et ce site ne dépose aucun cookie.
-              </p>
+              <>
+                <p>
+                  Lorsque vous demandez un devis{NBSP}: type de travaux, description du projet,
+                  commune du chantier, photos facultatives, budget, délai, le fait que le projet
+                  dépend d'un autre chantier, nom, téléphone, adresse e-mail et préférence de
+                  contact. Rien d'autre, et ce site ne dépose aucun cookie.
+                </p>
+                <p className="mt-3">
+                  Vos réponses, sans les photos, sont aussi gardées en brouillon dans l'onglet de
+                  votre navigateur, jusqu'à l'envoi de la demande ou la fermeture de l'onglet.
+                </p>
+              </>
             ),
           },
           {
