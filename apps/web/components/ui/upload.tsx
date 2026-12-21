@@ -114,7 +114,8 @@ export function Upload({
       </label>
 
       {error !== undefined && (
-        <p id={`${id}-error`} className="-mt-3 text-body-s text-error">
+        // An alert: it appears as soon as a file is refused, with no submit to move the focus.
+        <p id={`${id}-error`} role="alert" className="-mt-3 text-body-s text-error">
           {error}
         </p>
       )}
