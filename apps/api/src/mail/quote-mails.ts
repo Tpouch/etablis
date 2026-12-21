@@ -97,9 +97,10 @@ export function renderQuoteMails(view: QuoteMailView): {
  * The two mails of a quote request, addressed. Outside demo mode, the customer gets the
  * acknowledgement and the business the notification, with the customer as `Reply-To`. In demo
  * mode both go to the instance's mailbox, tagged for it, with no `Reply-To`, the name, email,
- * phone and commune masked, and any phone number or address written in the work type or the
- * description masked too: nothing the visitor typed about themselves reaches Mailpit. A service
- * title holds none, so masking the work type whether or not it was typed changes nothing else.
+ * phone and commune masked, and any phone number or address written in the work type, the
+ * description or the business name masked too. The visitor edits their copy of the site, so a
+ * service title (the work type) and the business name are their text as well. A person's name
+ * typed in one of these three is not detected.
  */
 export function buildQuoteMails(
   view: QuoteMailView,
@@ -114,6 +115,7 @@ export function buildQuoteMails(
   }
   const { toCustomer, toBusiness } = renderQuoteMails({
     ...view,
+    businessName: maskContactsInText(view.businessName),
     name: maskName(view.name),
     email: maskEmail(view.email),
     phone: maskPhone(view.phone),
