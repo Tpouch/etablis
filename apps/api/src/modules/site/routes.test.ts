@@ -1,15 +1,17 @@
 import { siteTag } from '@etabli/shared/revalidate'
-import { siteEditSchema, type SiteSettingsUpdate } from '@etabli/shared/site'
-import { eq } from 'drizzle-orm'
+import { siteEditSchema, type ServicesUpdate, type SiteSettingsUpdate } from '@etabli/shared/site'
+import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp } from '../../../test/app'
 import { createOrgWithOwner } from '../../../test/auth'
 import { getTestDb, truncateAll } from '../../../test/db'
 import { businessRows } from '../../../test/demo'
-import { RecordingRevalidator } from '../../../test/fakes'
+import { InMemoryStorage, RecordingRevalidator } from '../../../test/fakes'
+import { insertRequest } from '../../../test/requests'
 import { insertSiteSettings } from '../../../test/sites'
-import { organization } from '../../db/schema'
+import { organization, quoteRequest, service } from '../../db/schema'
 import { loadSiteView } from '../../sites/load-site-view'
+import { publicKey } from '../../storage/keys'
 
 const db = getTestDb()
 
@@ -28,7 +30,8 @@ const update: SiteSettingsUpdate = {
 async function setup() {
   await truncateAll(db)
   const revalidator = new RecordingRevalidator()
-  const { app, deps } = await createTestApp({ revalidator })
+  const storage = new InMemoryStorage()
+  const { app, deps } = await createTestApp({ revalidator, storage })
   const a = await createOrgWithOwner(deps, { slug: 'org-a', name: 'Menuiserie A' })
   const b = await createOrgWithOwner(deps, { slug: 'org-b', name: 'Paysage B' })
   await insertSiteSettings(db, a.orgId)
@@ -40,13 +43,42 @@ async function setup() {
       headers: { cookie: a.cookie, origin: deps.env.PUBLIC_ORIGIN },
       ...(payload && { payload }),
     })
-  return { app, deps, revalidator, a, b, send }
+  return { app, deps, revalidator, storage, a, b, send }
 }
 
 let context: Awaited<ReturnType<typeof setup>>
 beforeEach(async () => {
   context = await setup()
 })
+
+const serviceFields = {
+  title: 'Cuisines',
+  description: 'Cuisines sur mesure.',
+  bullets: ['Plan', 'Pose'],
+  visible: true,
+}
+
+/** Inserts services of the organization in this order, and returns their ids. */
+async function insertServices(
+  orgId: string,
+  services: Partial<typeof service.$inferInsert>[],
+): Promise<string[]> {
+  const rows = await db
+    .insert(service)
+    .values(
+      services.map((values, position) => ({
+        ...serviceFields,
+        organizationId: orgId,
+        position,
+        ...values,
+      })),
+    )
+    .returning({ id: service.id })
+  return rows.map(({ id }) => id)
+}
+
+const servicesOf = (orgId: string) =>
+  db.select().from(service).where(eq(service.organizationId, orgId)).orderBy(asc(service.position))
 
 /** Everything a site route could change on an organization. */
 async function snapshot(orgId: string) {
@@ -61,6 +93,37 @@ describe('organization isolation', () => {
 
     expect((await send('PUT', '', update)).statusCode).toBe(200)
 
+    expect(await snapshot(b.orgId)).toEqual(before)
+  })
+
+  it('answers 404 to a service of another organization and changes neither', async () => {
+    const { a, b, send, revalidator } = context
+    const [own] = await insertServices(a.orgId, [{}])
+    const [foreign] = await insertServices(b.orgId, [{}])
+    const before = [await snapshot(a.orgId), await snapshot(b.orgId)]
+
+    const response = await send('PUT', '/services', {
+      services: [
+        { ...serviceFields, id: own, title: 'Changé' },
+        { ...serviceFields, id: foreign, title: 'Volé' },
+      ],
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'not_found' })
+    expect([await snapshot(a.orgId), await snapshot(b.orgId)]).toEqual(before)
+    expect(revalidator.calls).toEqual([])
+  })
+
+  it('leaves the services of another organization when it removes its own', async () => {
+    const { a, b, send } = context
+    await insertServices(a.orgId, [{}])
+    await insertServices(b.orgId, [{}])
+    const before = await snapshot(b.orgId)
+
+    expect((await send('PUT', '/services', { services: [] })).statusCode).toBe(200)
+
+    expect(await servicesOf(a.orgId)).toEqual([])
     expect(await snapshot(b.orgId)).toEqual(before)
   })
 })
@@ -151,5 +214,90 @@ describe('PUT /api/app/site', () => {
 
     expect(response.statusCode).toBe(200)
     expect((await loadSiteView(db, 'org-a'))?.settings.tagline).toBe(update.tagline)
+  })
+})
+
+describe('PUT /api/app/site/services', () => {
+  it('reorders, hides, edits, adds and deletes in one replacement', async () => {
+    const { a, send, revalidator } = context
+    const photoKey = publicKey(a.orgId, 'services', 'photo.webp')
+    const [first, second, third] = await insertServices(a.orgId, [
+      { title: 'Cuisines' },
+      { title: 'Escaliers', photoKey },
+      { title: 'Terrasses' },
+    ])
+    const body: ServicesUpdate = {
+      services: [
+        { ...serviceFields, id: third, title: 'Terrasses bois' },
+        { ...serviceFields, title: 'Dressings' },
+        { ...serviceFields, id: second, title: 'Escaliers', visible: false },
+      ],
+    }
+
+    const response = await send('PUT', '/services', body)
+
+    expect(response.statusCode).toBe(200)
+    const { services } = siteEditSchema.parse(response.json())
+    expect(services.map(({ title, visible }) => [title, visible])).toEqual([
+      ['Terrasses bois', true],
+      ['Dressings', true],
+      ['Escaliers', false],
+    ])
+    expect([services[0]?.id, services[2]?.id]).toEqual([third, second])
+    expect(services[2]?.photoUrl).toContain('photo.webp')
+    expect(services.map(({ id }) => id)).not.toContain(first)
+    const view = await loadSiteView(db, 'org-a')
+    expect(view?.services.map(({ title }) => title)).toEqual(['Terrasses bois', 'Dressings'])
+    expect(revalidator.calls).toEqual([[siteTag('org-a')]])
+  })
+
+  it('deletes the photo of a removed service, unless another service uses it', async () => {
+    const { a, send, storage } = context
+    const alone = publicKey(a.orgId, 'services', 'alone.webp')
+    const shared = publicKey(a.orgId, 'services', 'shared.webp')
+    for (const key of [alone, shared]) await storage.put(key, Buffer.from('x'), 'image/webp')
+    const ids = await insertServices(a.orgId, [
+      { photoKey: alone },
+      { photoKey: shared },
+      { photoKey: shared },
+    ])
+
+    await send('PUT', '/services', { services: [{ ...serviceFields, id: ids[2] }] })
+
+    expect([...storage.files.keys()]).toEqual([shared])
+  })
+
+  it('keeps the photo of a removed service when web is down: cached pages still show it', async () => {
+    const { a, send, storage, revalidator } = context
+    const photoKey = publicKey(a.orgId, 'services', 'photo.webp')
+    await storage.put(photoKey, Buffer.from('x'), 'image/webp')
+    await insertServices(a.orgId, [{ photoKey }])
+    revalidator.revalidate = () => Promise.reject(new Error('web is down'))
+
+    expect((await send('PUT', '/services', { services: [] })).statusCode).toBe(200)
+
+    expect(await servicesOf(a.orgId)).toEqual([])
+    expect([...storage.files.keys()]).toEqual([photoKey])
+  })
+
+  it('keeps the quote requests of a removed service', async () => {
+    const { a, send } = context
+    const [serviceId] = await insertServices(a.orgId, [{}])
+    const requestId = await insertRequest(db, a.orgId, { serviceId })
+
+    expect((await send('PUT', '/services', { services: [] })).statusCode).toBe(200)
+
+    const [request] = await db.select().from(quoteRequest).where(eq(quoteRequest.id, requestId))
+    expect(request).toMatchObject({ serviceId: null, workType: 'Dressings et placards' })
+  })
+
+  it('answers 400 past 12 services', async () => {
+    const { send } = context
+
+    const response = await send('PUT', '/services', {
+      services: Array.from({ length: 13 }, () => serviceFields),
+    })
+
+    expect(response.statusCode).toBe(400)
   })
 })

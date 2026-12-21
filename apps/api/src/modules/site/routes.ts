@@ -1,9 +1,9 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
 import { apiErrorSchema } from '@etabli/shared/errors'
-import { siteEditSchema, siteSettingsUpdateSchema } from '@etabli/shared/site'
+import { servicesUpdateSchema, siteEditSchema, siteSettingsUpdateSchema } from '@etabli/shared/site'
 import { getOrg } from '../../plugins/tenancy'
-import { revalidateSite } from '../../sites/revalidate-site'
-import { loadSiteEdit, updateSiteSettings } from './queries'
+import { siteChanged } from '../../sites/site-changed'
+import { loadSiteEdit, replaceServices, updateSiteSettings } from './queries'
 
 /**
  * "Mon site" in the workspace, under `/api/app/site`. The tenancy plugin runs `requireActiveOrg`
@@ -11,7 +11,7 @@ import { loadSiteEdit, updateSiteSettings } from './queries'
  * pages of the showcase site.
  */
 const routes: FastifyPluginCallbackZod = (app, _options, done) => {
-  const { db, revalidator } = app.deps
+  const { db } = app.deps
 
   app.get(
     '/app/site',
@@ -28,10 +28,25 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
       },
     },
     async (request) => {
-      const org = getOrg(request)
-      await updateSiteSettings(db, org.id, request.body)
-      await revalidateSite(revalidator, org.slug, request.log)
-      return loadSiteEdit(db, org.id)
+      const orgId = getOrg(request).id
+      await updateSiteSettings(db, orgId, request.body)
+      await siteChanged(request)
+      return loadSiteEdit(db, orgId)
+    },
+  )
+
+  app.put(
+    '/app/site/services',
+    {
+      schema: {
+        body: servicesUpdateSchema,
+        response: { 200: siteEditSchema, 400: apiErrorSchema, 404: apiErrorSchema },
+      },
+    },
+    async (request) => {
+      const orgId = getOrg(request).id
+      await siteChanged(request, await replaceServices(db, orgId, request.body))
+      return loadSiteEdit(db, orgId)
     },
   )
   done()
