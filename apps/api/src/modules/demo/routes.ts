@@ -5,6 +5,7 @@ import {
   demoSessionSchema,
 } from '@etabli/shared/demo'
 import { apiErrorSchema } from '@etabli/shared/errors'
+import { showcaseUrl } from '@etabli/shared/host'
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
 import { fromNodeHeaders } from 'better-auth/node'
 import { and, asc, eq, isNull } from 'drizzle-orm'
@@ -15,7 +16,6 @@ import { createInstance, signInToInstance } from '../../demo/create-instance'
 import { endInstance, purgeInstance } from '../../demo/destroy-instance'
 import { startSweeper, sweepInstances } from '../../demo/sweeper'
 import { demoInstance, organization } from '../../db/schema'
-import type { Env } from '../../env'
 import { demoMailTag } from '../../mail/quote-mails'
 import { getUser, requireSession } from '../../plugins/tenancy'
 import { IPV6_SUBNET } from '../../rate-limit'
@@ -24,13 +24,6 @@ const notFound = { 404: apiErrorSchema }
 /** Mailpit message ids are short UUIDs: letters and digits. Rules out its `latest` alias. */
 const MAILPIT_ID = /^[A-Za-z0-9]{16,32}$/
 const noContent = { 204: z.null(), ...notFound }
-
-/** `<slug>.<ROOT_DOMAIN>`, with the scheme and port of the web origin. */
-function showcaseUrl(env: Env, slug: string): string {
-  const url = new URL(env.PUBLIC_ORIGIN)
-  url.hostname = `${slug}.${env.ROOT_DOMAIN}`
-  return url.origin
-}
 
 // Registered by app.ts under /api. Every route but the first acts on the signed-in visitor's own
 // instance, found from their user: the instance key is public, so it is never read from the request.
@@ -131,7 +124,7 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
         expiresAt: instance.expiresAt.toISOString(),
         organizations: orgs.map((org) => ({
           ...org,
-          showcaseUrl: showcaseUrl(deps.env, org.slug),
+          showcaseUrl: showcaseUrl(org.slug, deps.env.PUBLIC_ORIGIN, deps.env.ROOT_DOMAIN),
         })),
         credentials: { email: getUser(request).email },
       }
