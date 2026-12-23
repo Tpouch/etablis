@@ -191,6 +191,42 @@ describe('proxy', () => {
     expect((await proxy(requestFor('menuiserie-lambert.localhost:3000', '/'))).status).toBe(404)
   })
 
+  /** The nonce of the policy sent to the browser, checked to be the one Next renders with. */
+  function nonceOf(response: Response): string | undefined {
+    const policy = response.headers.get('content-security-policy')
+    expect(response.headers.get('x-middleware-request-content-security-policy')).toBe(policy)
+    return /'nonce-([^']+)' 'strict-dynamic'/.exec(policy ?? '')?.[1]
+  }
+
+  it.each([
+    ['localhost:3000', '/app'],
+    ['localhost:3000', '/app/demandes?statut=nouvelle'],
+    ['menuiserie-lambert.localhost:3000', '/devis'],
+    ['menuiserie-lambert.localhost:3000', '/nulle-part'],
+  ])('gives each request of %s%s its own script nonce', async (host, path) => {
+    const first = nonceOf(await proxy(requestFor(host, path)))
+    const second = nonceOf(await proxy(requestFor(host, path)))
+
+    expect(first).toMatch(/^[\w+/=]{20,}$/)
+    expect(second).toMatch(/^[\w+/=]{20,}$/)
+    expect(second).not.toBe(first)
+  })
+
+  it('gives a nonce to the 404 of an unknown showcase host', async () => {
+    vi.mocked(lookUpSite).mockResolvedValue({ kind: 'missing' })
+
+    expect(nonceOf(await proxy(requestFor('inconnu.localhost:3000', '/')))).toBeDefined()
+  })
+
+  it.each(['/', '/sous-le-capot', '/application', '/sites/x'])(
+    'leaves %s, prerendered or not under /app, to the policy of next.config',
+    async (path) => {
+      const response = await proxy(requestFor('localhost:3000', path))
+
+      expect(response.headers.get('content-security-policy')).toBeNull()
+    },
+  )
+
   it.each([
     '/',
     '/services',

@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 
 import { apiInternalUrl } from './lib/api-internal-url'
 import { lookUpSite } from './lib/site-lookup'
+import { contentSecurityPolicy, CSP_HEADER } from './security-headers'
 
 /**
  * The pages of a showcase site, as seen on its host. Any other path is rewritten all the same, to
@@ -46,6 +47,30 @@ function isPassThrough(pathname: string): boolean {
   return pathname.startsWith('/api/') || pathname.startsWith('/_next/')
 }
 
+/**
+ * Renders a page with a script nonce of its own. Next reads the nonce from the policy in the
+ * request headers, and puts it on every script of the page. Only for pages rendered on every
+ * request: a prerendered one has no nonce in its HTML, and none of its inline scripts would run.
+ */
+function respondWithNonce(
+  request: NextRequest,
+  respond: (init: { request: { headers: Headers } }) => NextResponse,
+): NextResponse {
+  const policy = contentSecurityPolicy({
+    isProd: process.env.NODE_ENV !== 'development',
+    nonce: btoa(crypto.randomUUID()),
+  })
+  const headers = new Headers(request.headers)
+  headers.set(CSP_HEADER, policy)
+  const response = respond({ request: { headers } })
+  response.headers.set(CSP_HEADER, policy)
+  return response
+}
+
+function isWorkspace(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/')
+}
+
 async function showcaseResponse(request: NextRequest, slug: string): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
   // Sent to the API from here, not by the next.config rewrite: Next drops the proxy's response
@@ -59,11 +84,14 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   const site = await lookUpSite(slug, request.headers.get('x-forwarded-for'))
   if (site.kind === 'unavailable') return unavailable(site.retryAfterSeconds)
   if (site.kind === 'missing') {
-    return NextResponse.rewrite(new URL(UNKNOWN_SITE_PATH, request.url), { status: 404 })
+    return respondWithNonce(request, (init) =>
+      NextResponse.rewrite(new URL(UNKNOWN_SITE_PATH, request.url), { ...init, status: 404 }),
+    )
   }
   const url = request.nextUrl.clone()
   url.pathname = `/sites/${slug}${pathname === '/' ? '' : pathname}`
-  return NextResponse.rewrite(url, SITE_PAGES.has(pathname) ? undefined : { status: 404 })
+  const status = SITE_PAGES.has(pathname) ? undefined : 404
+  return respondWithNonce(request, (init) => NextResponse.rewrite(url, { ...init, status }))
 }
 
 /**
@@ -95,6 +123,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       if (internal) return notFound()
       if (pathname === '/sites' || pathname.startsWith('/sites/')) {
         return NextResponse.rewrite(new URL('/404', request.url))
+      }
+      if (isWorkspace(pathname)) {
+        return respondWithNonce(request, (init) => NextResponse.next(init))
       }
       return NextResponse.next()
     case 'invalid':
