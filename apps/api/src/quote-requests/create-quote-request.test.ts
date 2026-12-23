@@ -187,6 +187,20 @@ describe('createQuoteRequest', () => {
     expect(storage.files.size).toBe(0)
   })
 
+  it('reports why the request was not saved even if its photos cannot be removed', async () => {
+    const { deps, storage } = await setup()
+    const org = { ...(await businessOrg('atelier-a')), id: 'missing-organization' }
+    const cleanup = new Error('disk unplugged')
+    vi.spyOn(storage, 'deletePrefix').mockRejectedValue(cleanup)
+
+    await expect(createQuoteRequest(deps, org, input, [jpeg], log)).rejects.not.toBe(cleanup)
+
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: cleanup }),
+      expect.any(String),
+    )
+  })
+
   it('takes the work type from the service, read within the organization', async () => {
     const { deps } = await setup()
     const a = await businessOrg('atelier-a')

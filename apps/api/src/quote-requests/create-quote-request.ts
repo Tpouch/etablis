@@ -93,6 +93,15 @@ export async function createQuoteRequest(
     image,
   }))
 
+  const removeFiles = async () => {
+    try {
+      await storage.deletePrefix(`${privateKey(org.id, 'requests', id)}/`)
+    } catch (error) {
+      // Logged only: it must not hide why the request was not saved.
+      log.error({ err: error, id }, 'Photos of an unsaved quote request not deleted')
+    }
+  }
+
   let reference: string
   try {
     // Files first: a row never points at a missing file.
@@ -146,7 +155,7 @@ export async function createQuoteRequest(
       return next
     })
   } catch (error) {
-    await storage.deletePrefix(`${privateKey(org.id, 'requests', id)}/`)
+    await removeFiles()
     throw error
   }
 
