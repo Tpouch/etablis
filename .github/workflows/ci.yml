@@ -63,6 +63,44 @@ jobs:
       - run: pnpm test
       - run: pnpm -r build
 
+  e2e:
+    name: End-to-end journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm version pinned by `packageManager` in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # As on a developer's machine: throwaway secrets, then Postgres and Mailpit.
+      - name: Generate throwaway secrets
+        run: |
+          pnpm env:init
+          sed -nE 's/^[A-Z_]*(SECRET|PASSWORD)=/::add-mask::/p' .env
+      - run: pnpm services:up
+
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Builds web and starts both servers itself (playwright.config.ts).
+      - run: pnpm test:e2e
+
+      # The report embeds the trace and the screenshots of each failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+
   images:
     name: Build and smoke-test the images
     # Builds the production images without pushing them, so a broken Dockerfile or
