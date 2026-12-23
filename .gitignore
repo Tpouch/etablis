@@ -1,6 +1,7 @@
-# Private project docs (kept local), except ADRs
+# Private project docs (kept local), except ADRs and the images of the README
 docs/*
 !docs/adr/
+!docs/images/
 INSTRUCTION.md
 
 # Dependencies

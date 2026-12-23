@@ -1,86 +1,98 @@
 # Établi
 
-Établi is a demo SaaS for tradespeople. Each business gets a generated showcase website on its own
-subdomain, a guided quote request form, and a workspace to triage and track the requests it
-receives.
+**The website that brings work to your workshop.**
 
-It is a showcase project built by DevGoblin, not a commercial product: the businesses shown are
-fictional, and every visitor gets an ephemeral demo instance that is deleted when they leave.
+Établi helps tradespeople and small service businesses get quote requests. It gives each business a
+website, guides its customers to a complete request, and helps the owner follow every request until
+the job is won.
 
-## Repository layout
+![The Établi home page](docs/images/home.webp)
 
-| Path              | Content                                                     |
-| ----------------- | ----------------------------------------------------------- |
-| `apps/web`        | Next.js 16: product pages, showcase websites, workspace     |
-| `apps/api`        | Fastify REST API under `/api`, with Better Auth and Drizzle |
-| `packages/shared` | Zod contracts shared by both apps (`@etabli/shared/<file>`) |
-| `infra`           | Docker Compose files for local services                     |
-| `e2e`             | End-to-end journeys (Playwright)                            |
-| `docs/adr`        | Architecture decision records                               |
+> Établi is a demonstration project by [DevGoblin](https://devgoblin.fr), not a commercial product.
+> The businesses it shows are fictional. Its interface is in French, for the French market.
 
-## Prerequisites
+## Why it exists
 
-- Node.js 24 (see `.nvmrc`)
-- pnpm 10 (`corepack enable` picks the version pinned in `package.json`)
-- Docker with Compose v2
+A carpenter or a landscaper rarely lacks skill. What they often lack is a steady flow of clear
+requests: a customer calls while they are on a ladder, a message arrives without a budget or a
+place, and a promising job gets lost between two phone calls.
 
-## Getting started
+Many tools already help them write quotes and invoices. Établi works on the step before: being
+found, receiving requests that say what is needed, and forgetting none of them.
 
-```sh
-pnpm install
-pnpm env:init
-pnpm dev
-```
+It also has a second purpose: showing what DevGoblin can build.
 
-There is a single `.env`, at the repository root, shared by Docker Compose, the web app and the API.
-`pnpm env:init` creates it from `.env.example` and fills the secrets (database password, auth and
-revalidation secrets) with random values. It never overwrites an existing `.env` and never prints
-the secrets.
+- **For small businesses**: a fast, clear and accessible website, with a back office anyone can use.
+- **For startups**: a complete online service, built, tested and run with care.
 
-`pnpm dev` starts Postgres and Mailpit with Docker Compose, then the web app and the API:
+## What it does
 
-| Service           | URL                                                   |
-| ----------------- | ----------------------------------------------------- |
-| Web               | http://localhost:3000                                 |
-| API               | http://localhost:4000 (also `/api` on the web origin) |
-| Showcase websites | `http://<slug>.localhost:3000`                        |
-| Mailpit           | http://localhost:8025                                 |
+### A website for each business
 
-The Compose project is named `etabli`, so several git worktrees share the same Postgres and Mailpit.
-Stop them with `pnpm services:down`.
+Each business has its own address, its colour, its logo, its services, its past projects and the
+area it covers. Two fictional businesses show the result: a carpenter in Annecy and a landscaper in
+Chambéry.
 
-The API integration tests run against that Postgres, never against the `etabli` database: each run
-creates its own databases (`etabli_test_<pid>_<random>_*`), migrated once and cloned for every
-Vitest worker, and drops them at the end. A run also drops those left behind by runs that died. The API's OpenAPI documentation is served at
-http://localhost:3000/api/docs.
+| Menuiserie Lambert                                                 | Morel Paysage                                                        |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| ![The website of a carpenter](docs/images/showcase-carpenter.webp) | ![The website of a landscaper](docs/images/showcase-landscaper.webp) |
 
-The database schema lives in `apps/api/src/db/schema/`. After changing it, generate a migration
-with `pnpm --filter @etabli/api db:generate`. The Better Auth tables (`auth.ts`) are generated from
-the auth configuration with `pnpm --filter @etabli/api auth:generate`.
+### A guided quote request
 
-The end-to-end tests (`e2e/`) run in Chromium, on a wide screen and on a phone, against a production
-build of the web app. Install the browser once with `pnpm exec playwright install chromium`, then run
-`pnpm test:e2e`, or `pnpm test:e2e routing --project mobile` for a part of them. Each run starts its
-own web app and API on ports 3300 and 4300 (`E2E_WEB_PORT` and `E2E_API_PORT` change them), so
-`pnpm dev` may keep running. It empties and seeds a database (`etabli_e2e`) and a storage folder
-(`var/e2e-storage`) of its own, and never touches the `etabli` database. It leaves in
-`apps/web/.next` a build that calls port 4300: build again before `next start`.
+Customers answer one simple question at a time: the type of work, the project, photos, the budget,
+the timeframe and how to reach them. The business receives what it needs to call back with a useful
+answer.
 
-## Commands
+![The first step of the quote request](docs/images/quote-form.webp)
 
-| Command                            | What it does                                                          |
-| ---------------------------------- | --------------------------------------------------------------------- |
-| `pnpm env:init`                    | Create the root `.env` with generated secrets                         |
-| `pnpm dev`                         | Run local services, web and API                                       |
-| `pnpm lint`                        | Check formatting (Prettier) and run ESLint                            |
-| `pnpm format`                      | Format every file with Prettier                                       |
-| `pnpm typecheck`                   | Type-check every package                                              |
-| `pnpm test`                        | Run the unit and integration tests (Vitest, needs `pnpm services:up`) |
-| `pnpm test:coverage`               | Same, with coverage reports in `*/coverage/`                          |
-| `pnpm test:e2e`                    | Run the end-to-end tests (Playwright, needs `pnpm services:up`)       |
-| `pnpm db:migrate` / `pnpm db:seed` | Apply migrations and load the demo data (once T06 lands)              |
+### A workspace to follow every request
+
+The owner sees new requests first, opens them, adds private notes and moves them forward: new, in
+progress, quote sent, won or lost. A dashboard sums up what is waiting and how many requests turn
+into jobs.
+
+![The list of quote requests](docs/images/inbox.webp)
+
+### A website the owner can change alone
+
+Texts, services, area, colour, logo and past projects are edited in a few clicks, next to a live
+preview of the site.
+
+![The website editor and its live preview](docs/images/edit-website.webp)
+
+### Comfortable on a phone
+
+Customers often visit from a phone, and owners answer from a building site. Every page is designed
+for both.
+
+| The website                                                | The quote request                                                  | The workspace                                            |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| ![The website on a phone](docs/images/phone-showcase.webp) | ![The quote request on a phone](docs/images/phone-quote-form.webp) | ![The requests on a phone](docs/images/phone-inbox.webp) |
+
+## Try the demo
+
+The "Lancer la démo" button opens a private demo, without signing up. You play both parts:
+
+1. Visit the website of a business, as a customer, and send a quote request.
+2. Open the workspace, as the owner, and find the request you just sent.
+3. Read the emails it triggered in the demo mailbox.
+4. Change the colour or the texts of the website, and see the result online.
+
+**Your demo is yours alone.** No other visitor sees it. It is deleted when you end it, soon after
+you leave, and after 3 days at most. No email reaches a real mailbox, and the names, addresses and
+phone numbers you type are masked in the demo mailbox.
+
+## What it does not do
+
+Établi does not write quotes or invoices, take payments or offer accounts to the public. It is a
+demonstration, and it stays focused on winning and following requests.
+
+## Going further
+
+- **Developers**: the [developer guide](DEVELOPER.md) explains how it is built and how to run it.
+- **A project in mind?** Meet [DevGoblin](https://devgoblin.fr).
 
 ## License
 
-[PolyForm Noncommercial License 1.0.0](LICENSE.md): you may read, run and modify the code for
-noncommercial purposes. Any commercial use requires the author's permission.
+You may read, run and modify Établi for noncommercial purposes. Any commercial use requires the
+author's permission. See the [full license](LICENSE.md) (PolyForm Noncommercial 1.0.0).
