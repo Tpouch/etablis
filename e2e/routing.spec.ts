@@ -1,0 +1,37 @@
+import { expect, test } from './fixtures'
+
+test('a showcase host shows its business and stays out of search engines', async ({
+  page,
+  showcaseUrl,
+}) => {
+  const response = await page.goto(showcaseUrl('menuiserie-lambert'))
+
+  expect(response?.status()).toBe(200)
+  expect(response?.headers()['x-robots-tag']).toContain('noindex')
+  await expect(page.getByRole('main').getByText('Lambert', { exact: true })).toBeVisible()
+  await expect(page.getByText('Site de démonstration, entreprise fictive')).toBeVisible()
+})
+
+test('a page that a showcase does not have shows its 404', async ({ page, showcaseUrl }) => {
+  const response = await page.goto(showcaseUrl('menuiserie-lambert', '/tarifs'))
+
+  expect(response?.status()).toBe(404)
+  await expect(
+    page.getByRole('heading', { name: 'Cette page a quitté le chantier.' }),
+  ).toBeVisible()
+})
+
+test('a host without a business shows the 404 of the product', async ({ page, showcaseUrl }) => {
+  const response = await page.goto(showcaseUrl('inconnu'))
+
+  expect(response?.status()).toBe(404)
+  expect(response?.headers()['x-robots-tag']).toContain('noindex')
+  await expect(page.getByRole('heading', { name: 'Rien à cette adresse.' })).toBeVisible()
+})
+
+test('the root host does not expose the internal showcase routes', async ({ page }) => {
+  const response = await page.goto('/sites/menuiserie-lambert')
+
+  expect(response?.status()).toBe(404)
+  await expect(page.getByRole('heading', { name: 'Rien à cette adresse.' })).toBeVisible()
+})

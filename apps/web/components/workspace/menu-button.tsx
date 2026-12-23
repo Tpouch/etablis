@@ -4,8 +4,8 @@ import { usePathname } from 'next/navigation'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 export type MenuButtonProps = {
-  /** Names the button, whatever it shows. */
-  label: string
+  /** Names a button whose content does not, and holds the text it shows (WCAG 2.5.3). */
+  label?: string
   /** What the button shows. */
   trigger: ReactNode
   buttonClassName: string

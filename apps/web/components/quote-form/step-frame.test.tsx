@@ -18,6 +18,18 @@ describe('StepFrame', () => {
     expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
   })
 
+  it('takes no answer before React is ready, as React would reset it', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    container.innerHTML = renderToString(frame)
+    const inert = () => container.querySelector('input')?.closest('[inert]')
+    expect(inert()).toBeTruthy()
+
+    render(frame, { container, hydrate: true })
+
+    expect(inert()).toBeNull()
+  })
+
   it('can be submitted once React is ready', () => {
     render(frame)
 

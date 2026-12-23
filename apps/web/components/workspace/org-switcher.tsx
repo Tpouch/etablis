@@ -43,8 +43,12 @@ export function OrgSwitcher({ active, organizations }: Readonly<OrgSwitcherProps
   if (!canSwitch) return <div className={cardClass}>{card}</div>
   return (
     <MenuButton
-      label={`${active.name}, changer d'entreprise`}
-      trigger={card}
+      trigger={
+        <>
+          {card}
+          <span className="sr-only">changer d&apos;entreprise</span>
+        </>
+      }
       buttonClassName={`${cardClass} transition-colors hover:border-border-strong`}
       panelClassName="inset-x-0 top-full mt-1"
     >

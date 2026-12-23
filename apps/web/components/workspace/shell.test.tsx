@@ -85,6 +85,14 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Demandes' })).toBeTruthy()
   })
 
+  it('names the switcher after the text it shows, for voice control', () => {
+    render(<Sidebar {...shell} />)
+
+    const switcher = screen.getByRole('button', { name: /changer d'entreprise/ })
+    expect(switcher.hasAttribute('aria-label')).toBe(false)
+    expect(switcher.textContent).toContain('Menuiserie Lambert')
+  })
+
   it('switches business, then loads the dashboard afresh', async () => {
     setActive.mockResolvedValue(succeeded)
     render(<Sidebar {...shell} />)
@@ -151,7 +159,7 @@ describe('AppBar', () => {
   it('holds the businesses, the showcase site and the way out', async () => {
     const { container } = render(<AppBar {...shell} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Menu, Menuiserie Lambert' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Menu ML, Menuiserie Lambert' }))
 
     expect(screen.getByRole('button', { name: /Morel Paysage/ })).toBeTruthy()
     expect(links()).toEqual(['/app/demandes', 'https://menuiserie-lambert.etabli.devgoblin.fr'])
@@ -162,7 +170,7 @@ describe('AppBar', () => {
   it('holds the mailbox in a demo, and no way to sign out of it', async () => {
     render(<AppBar {...shell} active={demo} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Menu, Menuiserie Lambert' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Menu ML, Menuiserie Lambert' }))
 
     expect(links()).toContain('/app/boite-mail')
     expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull()
