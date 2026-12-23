@@ -2,6 +2,7 @@ import { parseShowcaseHost } from '@etabli/shared/host'
 import { type NextRequest, NextResponse } from 'next/server'
 
 import { apiInternalUrl } from './lib/api-internal-url'
+import { isScraper } from './lib/scrapers'
 import { lookUpSite } from './lib/site-lookup'
 import { contentSecurityPolicy, CSP_HEADER } from './security-headers'
 
@@ -97,13 +98,17 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   return respondWithNonce(request, (init) => NextResponse.rewrite(url, { ...init, status }))
 }
 
+/** The Easter egg, `app/(product)/cafe`: a page cannot choose its own status. */
+function teapot(request: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL('/cafe', request.url), { status: 418 })
+}
+
 function rootResponse(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
   if (pathname === '/sites' || pathname.startsWith('/sites/')) {
     return NextResponse.rewrite(new URL('/404', request.url))
   }
-  // A page cannot choose its own status: the Easter egg gets its 418 here.
-  if (pathname === '/cafe') return NextResponse.rewrite(request.url, { status: 418 })
+  if (pathname === '/cafe') return teapot(request)
   if (isWorkspace(pathname)) {
     return respondWithNonce(request, (init) => NextResponse.next(init))
   }
@@ -127,6 +132,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const internalHost =
     host.kind === 'invalid' || (host.kind === 'root' && rootDomain === 'localhost')
   if (internal && internalHost) return NextResponse.next()
+  // Not on the API: a proxy that caches the photos would serve the teapot to everyone.
+  if (!pathname.startsWith('/api/') && isScraper(request.headers.get('user-agent'))) {
+    return teapot(request)
+  }
 
   switch (host.kind) {
     case 'showcase': {

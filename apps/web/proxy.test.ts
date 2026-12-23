@@ -148,6 +148,20 @@ describe('proxy', () => {
     expect((await proxy(requestFor('menuiserie-lambert.localhost:3000', '/cafe'))).status).toBe(404)
   })
 
+  it.each([
+    ['localhost:3000', '/'],
+    ['localhost:3000', '/app/connexion'],
+    ['menuiserie-lambert.localhost:3000', '/realisations'],
+  ])('answers 418 to a scraper on %s%s', async (host, path) => {
+    const request = requestFor(host, path)
+    request.headers.set('user-agent', 'Mozilla/5.0 (compatible; GPTBot/1.2)')
+    const response = await proxy(request)
+
+    expect(response.status).toBe(418)
+    expect(getRewrittenUrl(response)).toBe(`http://${host}/cafe`)
+    expect(lookUpSite).not.toHaveBeenCalled()
+  })
+
   it('lets the other pages of the root host through', async () => {
     const response = await proxy(requestFor('localhost:3000', '/app'))
 

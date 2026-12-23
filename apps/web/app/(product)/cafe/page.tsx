@@ -9,7 +9,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-/** An Easter egg: no page links here, and `proxy.ts` answers it with a real 418 (RFC 2324). */
+/**
+ * An Easter egg: no page links here, and `proxy.ts` answers it with a real 418 (RFC 2324). The
+ * scrapers get it in place of every page.
+ */
 export default function TeapotPage() {
   return (
     <div className="flex max-w-200 flex-col gap-6 px-5 py-16 lg:px-10 lg:py-32">
