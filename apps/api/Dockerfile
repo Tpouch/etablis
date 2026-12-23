@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 # API image. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t etabli-api .
-# On start it applies the pending migrations, then serves the API on port 4000.
+# On start it applies the pending migrations, creates the template businesses if they are
+# missing, then serves the API on port 4000.
 # Uploaded files live in /data/storage: mount a volume there.
-# `node dist/seed/run.js` seeds the template businesses; build.mjs puts their photos
+# `node dist/seed/run.js` resets the template businesses; build.mjs puts their photos
 # in dist/seed/photos, so they ship with the bundle.
 
 # Base images are pinned by the digest of their multi-arch index, named in a comment
@@ -49,6 +50,7 @@ RUN mkdir -p /data/storage && chown node:node /data/storage
 
 USER node
 EXPOSE 4000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+# The first start also writes the template businesses and their photos.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=3 \
     CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["sh", "-c", "node dist/db/migrate-cli.js && exec node dist/server.js"]
+CMD ["sh", "-c", "node dist/db/migrate-cli.js && node dist/seed/run.js --if-missing && exec node dist/server.js"]

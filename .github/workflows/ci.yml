@@ -134,7 +134,7 @@ jobs:
             import('sharp').then(({ default: sharp }) =>
               console.log('sharp', sharp.versions.sharp, 'libvips', sharp.versions.vips))"
 
-      - name: Seed twice from the api image
+      - name: Check the templates of the first start, then reset them
         run: |
           counts() {
             docker compose exec -T postgres psql -U etabli -d etabli -tAc "select
@@ -143,14 +143,13 @@ jobs:
               (select count(*) from quote_request)"
             docker compose exec -T api find /data/storage -type f | wc -l
           }
-          docker compose exec -T api node dist/seed/run.js
           first=$(counts)
           docker compose exec -T api node dist/seed/run.js
           second=$(counts)
           echo "Organizations|project photos|requests, then stored files:"
-          echo "first run:  $first"
-          echo "second run: $second"
-          # The two template businesses, and a second run that changes nothing.
+          echo "first start: $first"
+          echo "after reset: $second"
+          # The two template businesses, and a reset that changes nothing.
           test "$(echo "$first" | head -n 1 | cut -d '|' -f 1)" = 2
           test "$first" = "$second"
 

@@ -230,7 +230,14 @@ describe('LaunchDemo', () => {
     {
       case: 'the API fails, without its internal message',
       answer: json({ error: 'internal_error', message: 'Boom' }, 500),
-      message: "La démo n'a pas pu démarrer. Vérifiez votre connexion, puis réessayez.",
+      message:
+        "La démo n'a pas pu démarrer : le problème vient de notre côté. Réessayez plus tard.",
+    },
+    {
+      case: 'the API answers something else than a demo',
+      answer: json({}, 201),
+      message:
+        "La démo n'a pas pu démarrer : le problème vient de notre côté. Réessayez plus tard.",
     },
     {
       case: 'the network fails',

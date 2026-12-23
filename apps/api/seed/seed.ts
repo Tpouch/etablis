@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { TemplateSlug } from '@etabli/shared/demo'
 import { formatReference } from '@etabli/shared/reference'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { PgTable, PgInsertValue } from 'drizzle-orm/pg-core'
 import { v5 as uuidv5 } from 'uuid'
 import type { Tx } from '../src/db/client'
@@ -62,6 +62,25 @@ export async function seedTemplates(
   { photosDir, templates = TEMPLATES }: SeedOptions,
 ): Promise<void> {
   for (const template of templates) await seedTemplate(deps, photosDir, template)
+}
+
+/**
+ * Writes the templates the database does not have yet, and returns their slugs. Those already
+ * there are left as they are.
+ */
+export async function seedMissingTemplates(
+  deps: Pick<AppDeps, 'db' | 'storage'>,
+  { photosDir }: Pick<SeedOptions, 'photosDir'>,
+): Promise<TemplateSlug[]> {
+  const ids = TEMPLATES.map(({ slug }) => templateOrgId(slug))
+  const rows = await deps.db
+    .select({ id: organization.id })
+    .from(organization)
+    .where(inArray(organization.id, ids))
+  const present = new Set(rows.map(({ id }) => id))
+  const missing = TEMPLATES.filter(({ slug }) => !present.has(templateOrgId(slug)))
+  await seedTemplates(deps, { photosDir, templates: missing })
+  return missing.map(({ slug }) => slug)
 }
 
 async function seedTemplate(

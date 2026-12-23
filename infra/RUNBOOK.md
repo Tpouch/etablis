@@ -17,7 +17,8 @@ file: secrets live in the stack's env file on the server only.
 - Only `web` publishes a port, which the host's firewall keeps for Nginx Proxy Manager
   (section 5).
 - Checks from the server run inside the containers, with `docker compose exec` (section 4).
-- The `api` container applies pending migrations, then starts. Uploaded files live in the `storage`
+- The `api` container applies pending migrations, creates the template businesses if they are
+  missing (section 6), then starts. Uploaded files live in the `storage`
   volume, the database in `pgdata`, the demo mailbox in `mailpit`.
 - `web` and `api` run on a read-only root filesystem. They write only to `/tmp` and, for `web`,
   Next's caches (tmpfs, emptied when the container restarts), and for `api` the `storage` volume.
@@ -192,18 +193,19 @@ curl -m 5 http://<docker host>:3100/api/health   # from a machine other than 192
 The second command must print `404`. The third must show only the `$remote_addr` line, never
 `$proxy_add_x_forwarded_for`. The fourth must time out.
 
-## 6. Seed the template businesses
+## 6. The template businesses
 
 The api image ships the seed of the two template businesses (`menuiserie-lambert`,
-`morel-paysage`), which demo instances copy. Run it once the stack is healthy after the first
-deploy; it is the production `pnpm db:seed`:
+`morel-paysage`), which demo instances copy. The `api` container creates the missing ones each time
+it starts, so the first deploy needs no command. Those already there are left as they are.
+
+To repair them, or to apply a new version of their content, reset them:
 
 ```sh
 docker compose -p <project> exec api node dist/seed/run.js
 ```
 
-Running it again resets the templates to their original content (rows and photos) and touches no
-other business, so it is also how to repair them.
+This puts back their original content (rows and photos) and touches no other business.
 
 ## 7. Monitoring (Uptime Kuma)
 
@@ -216,7 +218,7 @@ Add these HTTP monitors to the public status page:
 | Showcase website | `https://menuiserie-lambert.etabli.devgoblin.fr` | status 200              |
 
 Turn on the certificate expiry notification on one of them. The showcase monitor passes once the
-template businesses are seeded (section 6).
+template businesses exist (section 6).
 
 ## 8. Backups
 

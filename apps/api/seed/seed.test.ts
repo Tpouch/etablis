@@ -23,7 +23,14 @@ import {
 import { publicUrl } from '../src/storage/keys'
 import { getTestDb, truncateAll } from '../test/db'
 import { InMemoryStorage } from '../test/fakes'
-import { LAMBERT_ORG_ID, MOREL_ORG_ID, SEED_EPOCH, seedTemplates, TEMPLATES } from './seed'
+import {
+  LAMBERT_ORG_ID,
+  MOREL_ORG_ID,
+  SEED_EPOCH,
+  seedMissingTemplates,
+  seedTemplates,
+  TEMPLATES,
+} from './seed'
 import type { TemplateBusiness } from './data/template'
 
 const db = getTestDb()
@@ -340,5 +347,43 @@ describe('seedTemplates', () => {
 
     await seed()
     expect(await lambertHeroKey()).toBe(oldHero)
+  })
+})
+
+describe('seedMissingTemplates', () => {
+  const seedMissing = () => seedMissingTemplates({ db, storage }, { photosDir })
+
+  it('writes every template into an empty database', async () => {
+    await truncateAll(db)
+    await seed()
+    const expected = await snapshot()
+    await truncateAll(db)
+
+    expect(await seedMissing()).toEqual(TEMPLATE_SLUGS)
+    expect(await snapshot()).toEqual(expected)
+  })
+
+  it('adds the missing template, and leaves the other as it is', async () => {
+    await seed()
+    await db
+      .update(organization)
+      .set({ name: 'Changed since' })
+      .where(eq(organization.id, LAMBERT_ORG_ID))
+    await db.delete(organization).where(eq(organization.id, MOREL_ORG_ID))
+
+    expect(await seedMissing()).toEqual(['morel-paysage'])
+    const names = await db.select({ name: organization.name }).from(organization)
+    expect(names.map(({ name }) => name).sort((a, b) => a.localeCompare(b))).toEqual([
+      'Changed since',
+      TEMPLATES[1]?.name,
+    ])
+  })
+
+  it('changes nothing when both are there', async () => {
+    await seed()
+    const before = await snapshot()
+
+    expect(await seedMissing()).toEqual([])
+    expect(await snapshot()).toEqual(before)
   })
 })
