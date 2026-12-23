@@ -100,7 +100,10 @@ export function StepFrame({
         <p className="text-body-m text-text-secondary">{lead}</p>
       </div>
 
-      {children}
+      {/* React resets the fields when it takes over: an answer given before would be lost. */}
+      <div inert={!hydrated} className="contents">
+        {children}
+      </div>
 
       {/* One row on desktop. On mobile, `contents` lets the bar stick for the whole form. */}
       <div className="contents lg:flex lg:items-center lg:gap-3 lg:pt-2">
