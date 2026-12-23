@@ -50,6 +50,17 @@ test('the workshop is a teapot', async ({ page }) => {
   await expect(page).toHaveURL('/')
 })
 
+test('a scraper gets the teapot, a search engine gets the page', async ({ page, showcaseUrl }) => {
+  for (const url of ['/', showcaseUrl('menuiserie-lambert')]) {
+    const visit = (name: string) =>
+      page.request.get(url, { headers: { 'user-agent': `Mozilla/5.0 (compatible; ${name})` } })
+    const scraper = await visit('GPTBot/1.2')
+    expect(scraper.status()).toBe(418)
+    expect(await scraper.text()).toContain('Je suis une théière.')
+    expect((await visit('Googlebot/2.1')).status()).toBe(200)
+  }
+})
+
 test('the root host does not expose the internal showcase routes', async ({ page }) => {
   const response = await page.goto('/sites/menuiserie-lambert')
 
