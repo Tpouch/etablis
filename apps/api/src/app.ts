@@ -25,6 +25,7 @@ import projectsRoutes from './modules/projects/routes'
 import publicSiteRoutes from './modules/public-site/routes'
 import requestsRoutes from './modules/requests/routes'
 import siteRoutes from './modules/site/routes'
+import { Refusal } from './refusal'
 import { compileTrustProxy } from './trust-proxy'
 
 declare module 'fastify' {
@@ -60,6 +61,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.decorate('deps', deps)
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof Refusal) return reply.code(error.status).send(error.body)
     if (hasZodFastifySchemaValidationErrors(error)) {
       const issues: ApiIssue[] = error.validation.map(({ instancePath, message }) => ({
         // `/services/0/title`, as built by the Zod type provider; `/` for the part as a whole.

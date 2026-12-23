@@ -18,11 +18,9 @@ import { demoInstance, organization } from '../../db/schema'
 import type { Env } from '../../env'
 import { demoMailTag } from '../../mail/quote-mails'
 import { getUser, requireSession } from '../../plugins/tenancy'
+import { IPV6_SUBNET } from '../../rate-limit'
 
 const notFound = { 404: apiErrorSchema }
-// Per IP; IPv6 clients are counted per /64, the block one subscriber usually holds (as the public
-// routes do).
-const IPV6_SUBNET = 64
 /** Mailpit message ids are short UUIDs: letters and digits. Rules out its `latest` alias. */
 const MAILPIT_ID = /^[A-Za-z0-9]{16,32}$/
 const noContent = { 204: z.null(), ...notFound }

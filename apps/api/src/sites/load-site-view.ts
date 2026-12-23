@@ -4,7 +4,8 @@ import type { Db } from '../db/client'
 import { organization, project, projectPhoto, service, siteSettings } from '../db/schema'
 import { publicUrl } from '../storage/keys'
 
-const urlOf = (key: string | null): string | null => (key === null ? null : publicUrl(key))
+/** The URL of a stored public file, `null` without one. */
+export const urlOf = (key: string | null): string | null => (key === null ? null : publicUrl(key))
 
 export interface Site {
   org: typeof organization.$inferSelect

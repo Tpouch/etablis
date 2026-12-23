@@ -6,7 +6,7 @@ import { eq, inArray, max } from 'drizzle-orm'
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core'
 import { templateOrgId } from '../../seed/seed'
 import { createCredentialUser, signIn } from '../auth/users'
-import type { Db } from '../db/client'
+import type { Tx } from '../db/client'
 import {
   demoInstance,
   member,
@@ -42,8 +42,6 @@ export interface CreatedInstance {
   /** The copies, in template order: the Lambert copy first. */
   organizationIds: string[]
 }
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 interface Copy {
   templateId: string

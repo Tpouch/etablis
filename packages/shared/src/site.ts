@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { accentSchema, photoRoleSchema, serviceAreaBandSchema } from './enums'
-import { emailSchema, phoneSchema, textField } from './fields'
+import { emailSchema, phoneSchema, singleLineField, textField } from './fields'
 import { publicFileUrlSchema } from './files'
 import type { PhotoMimeType } from './quote-request'
 
@@ -21,7 +21,7 @@ export const serviceAreaSchema = z.object({
   communes: z
     .array(
       z.object({
-        name: textField(2, 80),
+        name: singleLineField(2, 80),
         band: serviceAreaBandSchema,
       }),
     )
@@ -36,11 +36,11 @@ export type ServiceArea = z.infer<typeof serviceAreaSchema>
  * it: it is the site URL, so it never changes.
  */
 export const organizationProfileSchema = z.object({
-  name: textField(2, 80),
+  name: singleLineField(2, 80),
   /** The giant word of the showcase hero. */
-  shortName: textField(1, 12),
-  trade: textField(2, 60),
-  city: textField(2, 80),
+  shortName: singleLineField(1, 12),
+  trade: singleLineField(2, 60),
+  city: singleLineField(2, 80),
 })
 export type OrganizationProfile = z.infer<typeof organizationProfileSchema>
 
@@ -58,7 +58,7 @@ export const siteSettingsUpdateSchema = z.object({
 export type SiteSettingsUpdate = z.infer<typeof siteSettingsUpdateSchema>
 
 const serviceFieldsSchema = z.object({
-  title: textField(2, 80),
+  title: singleLineField(2, 80),
   description: textField(0, 500),
   bullets: z.array(textField(1, 120)).max(MAX_SERVICE_BULLETS, {
     error: `Saisissez ${String(MAX_SERVICE_BULLETS)} points au plus.`,
