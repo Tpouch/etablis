@@ -43,6 +43,8 @@ export const requestListSchema = z.object({
   total: z.int().min(0),
   /** Counts for the status tabs, ignoring the status filter. */
   countsByStatus: countsByStatusSchema,
+  /** Requests of the business never opened yet, ignoring every filter. */
+  unreadCount: z.int().min(0),
 })
 export type RequestList = z.infer<typeof requestListSchema>
 
