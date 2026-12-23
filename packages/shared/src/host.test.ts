@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseShowcaseHost } from './host'
+import { parseShowcaseHost, showcaseUrl } from './host'
 import { RESERVED_SLUGS } from './slug'
 
 const PROD = 'etabli.devgoblin.fr'
@@ -68,5 +68,14 @@ describe('parseShowcaseHost', () => {
       kind: 'showcase',
       slug: `${slug}--ab2c7d`,
     })
+  })
+})
+
+describe('showcaseUrl', () => {
+  it.each([
+    ['https://etabli.devgoblin.fr', PROD, 'https://morel-paysage--ab2c7d.etabli.devgoblin.fr'],
+    ['http://localhost:3015', 'localhost', 'http://morel-paysage--ab2c7d.localhost:3015'],
+  ])('puts the slug in front of the root domain, on the origin %s', (origin, root, expected) => {
+    expect(showcaseUrl('morel-paysage--ab2c7d', origin, root)).toBe(expected)
   })
 })

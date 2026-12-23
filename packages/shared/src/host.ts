@@ -38,3 +38,13 @@ export function parseShowcaseHost(host: string, rootDomain: string): ShowcaseHos
   const slug = hostname.slice(0, -suffix.length)
   return isShowcaseSlug(slug) ? { kind: 'showcase', slug } : { kind: 'invalid' }
 }
+
+/**
+ * The public URL of a showcase site: `<slug>.<rootDomain>`, with the scheme and port of the web
+ * origin, and no trailing slash.
+ */
+export function showcaseUrl(slug: string, publicOrigin: string, rootDomain: string): string {
+  const url = new URL(publicOrigin)
+  url.hostname = `${slug}.${rootDomain}`
+  return url.origin
+}
