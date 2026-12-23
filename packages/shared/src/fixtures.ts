@@ -185,6 +185,7 @@ export const requestListFixture: RequestList = {
   items: requestItems,
   total: requestItems.length,
   countsByStatus,
+  unreadCount: requestItems.filter(({ unread }) => unread).length,
 }
 
 export const requestDetailFixture: RequestDetail = {

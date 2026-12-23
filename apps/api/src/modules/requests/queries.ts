@@ -106,25 +106,29 @@ export async function countByStatus(
   return counts
 }
 
-/** One page of the inbox, with the counts of the status tabs. */
+/** One page of the inbox, with the counts of the status tabs and of the unread requests. */
 export async function listRequests(
   db: Db,
   organizationId: string,
   { status, q, page }: RequestListQuery,
 ): Promise<RequestList> {
   const search = matches(q)
-  const [items, countsByStatus] = await Promise.all([
+  const [items, countsByStatus, unreadCount] = await Promise.all([
     listItems(db, organizationId, {
       where: and(search, status ? eq(quoteRequest.status, status) : undefined),
       limit: REQUESTS_PAGE_SIZE,
       offset: (page - 1) * REQUESTS_PAGE_SIZE,
     }),
     countByStatus(db, organizationId, search),
+    db.$count(
+      quoteRequest,
+      and(eq(quoteRequest.organizationId, organizationId), isNull(quoteRequest.readAt)),
+    ),
   ])
   const total = status
     ? countsByStatus[status]
     : Object.values(countsByStatus).reduce((sum, n) => sum + n, 0)
-  return { items, total, countsByStatus }
+  return { items, total, countsByStatus, unreadCount }
 }
 
 const byIdInOrganization = (organizationId: string, id: string) =>
