@@ -45,8 +45,9 @@ describe('requestListFixture', () => {
   })
 
   it('has consistent counts covering every status', () => {
-    const { items, total, countsByStatus } = requestListFixture
+    const { items, total, countsByStatus, unreadCount } = requestListFixture
     expect(total).toBe(items.length)
+    expect(unreadCount).toBe(items.filter((item) => item.unread).length)
     for (const status of QUOTE_STATUSES) {
       const count = items.filter((item) => item.status === status).length
       expect(count).toBeGreaterThan(0)

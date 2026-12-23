@@ -81,6 +81,8 @@ export const quoteRequestCreateSchema = z.object({
    * the API answers a filled honeypot with a fake success and stores nothing, so bots learn nothing.
    */
   website: z.string().optional(),
+  /** The same for every attempt to send the same request, so that a retry is recorded once. */
+  submissionId: z.uuid({ error: 'Identifiant invalide.' }).optional(),
 })
 export type QuoteRequestCreate = z.infer<typeof quoteRequestCreateSchema>
 

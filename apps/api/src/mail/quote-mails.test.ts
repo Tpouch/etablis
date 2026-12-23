@@ -127,6 +127,22 @@ describe('buildQuoteMails', () => {
     expect(mails[1]?.text).toContain('S••••• (74•••)')
   })
 
+  it('masks the contacts written in the business name or a service title in demo mode', () => {
+    // In a demo, the visitor edits both on "Mon site".
+    const typed = 'Martin 06 39 98 12 34 claire.martin@mail.example'
+
+    const mails = buildQuoteMails(
+      { ...claire, businessName: typed, workType: typed },
+      { businessEmail: 'contact@lambert.example', demoKey: 'abc234' },
+    )
+
+    for (const mail of mails) {
+      expect(serialize(mail)).not.toContain('06 39 98 12 34')
+      expect(serialize(mail)).not.toContain('claire.martin@mail.example')
+    }
+    expect(mails[0]?.text).toContain('Martin 06 •• •• •• 34 c•••••@m•••.example')
+  })
+
   it('masks the phone numbers and addresses written in the free text in demo mode', () => {
     const mails = buildQuoteMails(
       {

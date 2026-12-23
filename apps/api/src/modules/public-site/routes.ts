@@ -1,5 +1,5 @@
 import type { FastifyPluginCallbackZod } from '@fastify/type-provider-zod'
-import { type ApiErrorBody, type ApiIssue, apiErrorSchema } from '@etabli/shared/errors'
+import { apiErrorSchema } from '@etabli/shared/errors'
 import {
   MAX_QUOTE_PHOTOS,
   type QuoteRequestCreate,
@@ -15,25 +15,21 @@ import {
   UnknownServiceError,
   validateQuoteRequest,
 } from '../../quote-requests/create-quote-request'
+import { IPV6_SUBNET } from '../../rate-limit'
+import { invalidRequest, Refusal } from '../../refusal'
 import { findSite, loadSiteView } from '../../sites/load-site-view'
-import { ImageTooLargeError, UnsupportedImageError } from '../../storage/images'
 import { compileTrustProxy } from '../../trust-proxy'
+import { type UploadMessages, uploadRefusal } from '../../multipart/upload-refusal'
 
 const paramsSchema = z.object({ slug: z.string() })
 
 const SITE_NOT_FOUND = { error: 'site_not_found' } as const
 
-// Per IP; IPv6 clients are counted per /64, the block one subscriber usually holds.
-const IPV6_SUBNET = 64
-
-/** An answer other than 201: its status and its body. */
-class Refusal extends Error {
-  constructor(
-    readonly status: 400 | 409 | 413 | 415,
-    readonly body: ApiErrorBody,
-  ) {
-    super(body.error)
-  }
+const UPLOAD_MESSAGES: UploadMessages = {
+  tooManyFiles: `Envoyez ${String(MAX_QUOTE_PHOTOS)} photos au plus.`,
+  tooLarge: 'Demande trop volumineuse.',
+  truncated: 'Demande trop volumineuse : envoyez moins de photos, ou des photos plus légères.',
+  notMultipart: 'Envoyez la demande depuis le formulaire du site.',
 }
 
 /**
@@ -126,9 +122,7 @@ const routes: FastifyPluginCallbackZod = (app, _options, done) => {
         )
         return await reply.code(201).send({ reference })
       } catch (error) {
-        const refusal = refusalOf(app, error)
-        if (!refusal) throw error
-        return reply.code(refusal.status).send(refusal.body)
+        throw refusalOf(app, error)
       }
     },
   )
@@ -167,64 +161,16 @@ async function readParts(
   return { payload, photos }
 }
 
-/** A multipart error the visitor caused, as a refusal; `null` for any other error. */
-function multipartRefusal(app: FastifyInstance, error: unknown): Refusal | null {
-  const {
-    FieldsLimitError,
-    FilesLimitError,
-    InvalidMultipartContentTypeError,
-    PartsLimitError,
-    RequestFileTooLargeError,
-  } = app.multipartErrors
-  if (error instanceof FilesLimitError) {
-    return new Refusal(413, {
-      error: 'too_many_photos',
-      message: `Envoyez ${String(MAX_QUOTE_PHOTOS)} photos au plus.`,
-    })
-  }
-  if (error instanceof RequestFileTooLargeError) {
-    return new Refusal(413, { error: 'photo_too_large', message: new ImageTooLargeError().message })
-  }
-  if (error instanceof FieldsLimitError) {
-    return new Refusal(413, { error: 'too_many_fields', message: 'Demande trop volumineuse.' })
-  }
-  if (error instanceof PartsLimitError) {
-    return new Refusal(413, { error: 'too_many_parts', message: 'Demande trop volumineuse.' })
-  }
-  if (error instanceof InvalidMultipartContentTypeError) {
-    return new Refusal(415, {
-      error: 'unsupported_media_type',
-      message: 'Envoyez la demande depuis le formulaire du site.',
-    })
-  }
-  if (isTruncatedBody(error)) {
-    return new Refusal(413, {
-      error: 'payload_too_large',
-      message: 'Demande trop volumineuse : envoyez moins de photos, ou des photos plus légères.',
-    })
-  }
-  return null
-}
-
-/**
- * A body that ends before its closing boundary. A proxy cuts a body that way when it is over its
- * size limit, so it is answered as one too large. Busboy throws a plain `Error` for it: only its
- * message tells it apart.
- */
-function isTruncatedBody(error: unknown): boolean {
-  return error instanceof Error && error.message === 'Unexpected end of multipart data'
-}
-
 function parsePayload(payload: string | undefined): QuoteRequestCreate {
   const json = parseJson(payload)
   if (json === undefined) {
-    throw invalid([
+    throw invalidRequest([
       { path: ['payload'], message: 'Demande illisible. Rechargez la page et réessayez.' },
     ])
   }
   const result = quoteRequestCreateSchema.safeParse(json)
   if (!result.success) {
-    throw invalid(
+    throw invalidRequest(
       result.error.issues.map(({ path, message }) => ({ path: path.map(String), message })),
     )
   }
@@ -239,23 +185,12 @@ function parseJson(value: string | undefined): unknown {
   }
 }
 
-function invalid(issues: ApiIssue[]): Refusal {
-  return new Refusal(400, { error: 'invalid_request', issues })
-}
-
-/** The answer to an error the visitor can act on; `null` for any other error. */
-function refusalOf(app: FastifyInstance, error: unknown): Refusal | null {
-  if (error instanceof Refusal) return error
+/** The refusal behind an error the visitor can act on; any other error as is. */
+function refusalOf(app: FastifyInstance, error: unknown): unknown {
   if (error instanceof UnknownServiceError) {
-    return invalid([{ path: ['serviceId'], message: error.message }])
+    return invalidRequest([{ path: ['serviceId'], message: error.message }])
   }
-  if (error instanceof UnsupportedImageError) {
-    return new Refusal(415, { error: 'unsupported_photo', message: error.message })
-  }
-  if (error instanceof ImageTooLargeError) {
-    return new Refusal(413, { error: 'photo_too_large', message: error.message })
-  }
-  return multipartRefusal(app, error)
+  return uploadRefusal(app, error, UPLOAD_MESSAGES) ?? error
 }
 
 export default routes

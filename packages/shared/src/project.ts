@@ -1,16 +1,16 @@
 import { z } from 'zod'
 
 import { photoRoleSchema } from './enums'
-import { textField } from './fields'
+import { singleLineField, textField } from './fields'
 import { publicFileUrlSchema } from './files'
 
 const INVALID_YEAR = 'Indiquez une année valide, par exemple 2025.'
 
 /** No defaults here: a default would let a partial update silently reset a field. */
 export const projectCreateSchema = z.object({
-  title: textField(2, 120),
-  category: textField(2, 60),
-  city: textField(2, 80),
+  title: singleLineField(2, 120),
+  category: singleLineField(2, 60),
+  city: singleLineField(2, 80),
   year: z
     .int({ error: INVALID_YEAR })
     .min(1900, { error: INVALID_YEAR })
@@ -43,3 +43,9 @@ export const projectSchema = projectCreateSchema.extend({
   ),
 })
 export type Project = z.infer<typeof projectSchema>
+
+/** The most projects a business may have. */
+export const MAX_PROJECTS = 50
+
+/** The most photos a project may have. */
+export const MAX_PROJECT_PHOTOS = 10

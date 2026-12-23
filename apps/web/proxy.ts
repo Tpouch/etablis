@@ -13,6 +13,8 @@ export const SITE_PAGES: ReadonlySet<string> = new Set([
   '/services',
   '/realisations',
   '/zone',
+  '/devis',
+  '/devis/confirmation',
   '/mentions-legales',
   '/confidentialite',
 ])

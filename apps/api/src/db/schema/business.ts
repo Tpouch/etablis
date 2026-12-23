@@ -167,6 +167,8 @@ export const quoteRequest = pgTable(
     phone: text('phone').notNull(),
     contactPreference: contactPreference('contact_preference').notNull(),
     status: quoteStatus('status').notNull().default('new'),
+    /** Chosen by the form for one sending, so that a retry is not recorded twice. */
+    submissionId: text('submission_id'),
     consentAt: timestamp('consent_at', { withTimezone: true }).notNull(),
     readAt: timestamp('read_at', { withTimezone: true }),
     createdAt: createdAt(),
@@ -175,6 +177,7 @@ export const quoteRequest = pgTable(
     index('quote_request_organization_created_idx').on(t.organizationId, t.createdAt.desc()),
     uniqueIndex('quote_request_organization_reference_idx').on(t.organizationId, t.reference),
     unique('quote_request_organization_id_key').on(t.organizationId, t.id),
+    uniqueIndex('quote_request_submission_idx').on(t.organizationId, t.submissionId),
     index('quote_request_service_idx').on(t.serviceId),
   ],
 )

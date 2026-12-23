@@ -60,7 +60,7 @@ describe('proxy', () => {
     )
   })
 
-  it.each(['/nulle-part', '/logo.png', '/services/x', '/devis'])(
+  it.each(['/nulle-part', '/logo.png', '/services/x', '/devis/x'])(
     'sends %s, not a page of the site, to the site 404 with a 404 status',
     async (path) => {
       const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', path))
@@ -75,11 +75,10 @@ describe('proxy', () => {
 
   it('lists every page of app/sites/[slug], so none of them answers 404', () => {
     // Vitest runs from apps/web.
-    const pages = readdirSync(join(process.cwd(), 'app/sites/[slug]'), {
-      withFileTypes: true,
-    })
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('['))
-      .map((entry) => `/${entry.name}`)
+    const pages = readdirSync(join(process.cwd(), 'app/sites/[slug]'), { recursive: true })
+      .map(String)
+      .filter((path) => path.endsWith('/page.tsx') && !path.startsWith('['))
+      .map((path) => `/${path.replace('/page.tsx', '')}`)
 
     expect([...SITE_PAGES].sort()).toEqual(['/', ...pages].sort())
   })

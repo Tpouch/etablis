@@ -90,12 +90,13 @@ describe('requestListSchema', () => {
       items: [item],
       total: 1,
       countsByStatus: { new: 1, in_progress: 0, quote_sent: 0, won: 0, lost: 0 },
+      unreadCount: 1,
     }
     expect(requestListSchema.parse(list)).toEqual(list)
   })
 
   it('requires a count for every status', () => {
-    const list = { items: [], total: 0, countsByStatus: { new: 0 } }
+    const list = { items: [], total: 0, countsByStatus: { new: 0 }, unreadCount: 0 }
     expect(requestListSchema.safeParse(list).success).toBe(false)
   })
 
@@ -104,6 +105,7 @@ describe('requestListSchema', () => {
       items: [{ ...item, createdAt: '07/12/2026' }],
       total: 1,
       countsByStatus: { new: 1, in_progress: 0, quote_sent: 0, won: 0, lost: 0 },
+      unreadCount: 1,
     }
     expect(requestListSchema.safeParse(list).success).toBe(false)
   })

@@ -161,6 +161,17 @@ describe('GET /api/app/requests', () => {
     expect(list.countsByStatus).toEqual({ new: 1, in_progress: 0, quote_sent: 0, won: 1, lost: 1 })
   })
 
+  it('counts every unread request of the business, whatever the filters and the page', async () => {
+    for (let i = 0; i < 21; i++) await insertRequest(db, a.orgId, { createdAt: at(i) })
+    await insertRequest(db, a.orgId, { status: 'won', readAt: at(60) })
+
+    // The other business has an unread request too, which must not be counted.
+    for (const query of ['', '?page=2', '?status=won', '?q=introuvable']) {
+      const list = requestListSchema.parse((await get(`/api/app/requests${query}`)).json())
+      expect(list.unreadCount).toBe(21)
+    }
+  })
+
   it.each([
     ['the reference', '2026-0142'],
     ['the name, ignoring case', 'claire'],

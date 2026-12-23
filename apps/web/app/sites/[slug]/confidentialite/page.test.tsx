@@ -54,6 +54,28 @@ describe('PrivacyPage', () => {
     expect((await axe(container)).violations).toEqual([])
   })
 
+  it('lists everything the quote form collects, and the draft kept in the browser', async () => {
+    await renderPage()
+
+    const collected = screen.getByRole('region', { name: 'Données collectées' }).textContent
+    for (const data of [
+      'type de travaux',
+      'description du projet',
+      'commune du chantier',
+      'photos facultatives',
+      'budget',
+      'délai',
+      "dépend d'un autre chantier",
+      'nom',
+      'téléphone',
+      'adresse e-mail',
+      'préférence de contact',
+    ]) {
+      expect(collected).toContain(data)
+    }
+    expect(collected).toMatch(/brouillon.*onglet.*jusqu'à l'envoi.*fermeture/)
+  })
+
   it('answers 404 for an unknown site', async () => {
     await expect(renderPage(null)).rejects.toThrow('NEXT_NOT_FOUND')
   })

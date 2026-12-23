@@ -173,7 +173,7 @@ describe('Upload', () => {
     expect(onChange).toHaveBeenCalledWith([...five, expect.objectContaining({ name: 'f.jpg' })])
   })
 
-  it('links an error to the input', async () => {
+  it('links an error to the input and reads it out', async () => {
     const { container } = render(
       <Upload files={[]} onChange={vi.fn()} max={5} error="5 photos au maximum." />,
     )
@@ -184,6 +184,7 @@ describe('Upload', () => {
     expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(
       '5 photos au maximum.',
     )
+    expect(screen.getByRole('alert').textContent).toBe('5 photos au maximum.')
     expect((await axe(container)).violations).toEqual([])
   })
 })

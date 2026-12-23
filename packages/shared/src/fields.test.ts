@@ -37,6 +37,13 @@ describe('textField', () => {
   it('allows an empty value when the minimum is 0', () => {
     expect(textField(0, 10).parse('')).toBe('')
   })
+
+  it('keeps line breaks but refuses the NUL character, which Postgres cannot store', () => {
+    expect(schema.parse('Un\nDeux')).toBe('Un\nDeux')
+    expect(firstMessage(schema.safeParse('Un\u0000Deux'))).toBe(
+      'Ce champ contient un caractère non autorisé.',
+    )
+  })
 })
 
 describe('singleLineField', () => {
