@@ -47,3 +47,14 @@ export function formatLongDay(date = new Date()): string {
   const day = longDay.format(date)
   return day.charAt(0).toUpperCase() + day.slice(1)
 }
+
+/** Time until a date, in its two largest units: `2 j 23 h`, `5 h 12 min`, `8 min`. */
+export function formatTimeLeft(iso: string, now = new Date()): string {
+  const left = Math.max(0, Math.round((Date.parse(iso) - now.getTime()) / MINUTE_MS))
+  const days = Math.floor(left / (24 * 60))
+  const hours = Math.floor(left / 60) % 24
+  const minutes = left % 60
+  if (days > 0) return `${String(days)} j ${String(hours)} h`
+  if (hours > 0) return `${String(hours)} h ${String(minutes)} min`
+  return `${String(minutes)} min`
+}

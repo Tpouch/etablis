@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -18,4 +18,21 @@ it('explains the build, and links to the source, the decisions and the API docum
   expect(screen.getByText(/au plus tard après deux heures sans activité/)).toBeTruthy()
   expect(screen.getByText(/en cache une heure au plus/)).toBeTruthy()
   expect((await axe(container)).violations).toEqual([])
+})
+
+it('shows the Lighthouse scores of each measured page, and how they were measured', () => {
+  render(<UnderTheHoodPage />)
+
+  const table = screen.getByRole('table', { name: 'Scores Lighthouse' })
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows).toHaveLength(3)
+  for (const row of rows) {
+    const scores = within(row)
+      .getAllByRole('cell')
+      .map((cell) => Number(cell.textContent))
+    // The thresholds of lighthouserc.cjs.
+    expect(scores[0]).toBeGreaterThanOrEqual(90)
+    expect(scores[1]).toBeGreaterThanOrEqual(95)
+  }
+  expect(screen.getByText(/Médiane de cinq mesures par page/)).toBeTruthy()
 })

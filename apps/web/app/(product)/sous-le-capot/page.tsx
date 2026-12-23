@@ -43,6 +43,16 @@ const PIPELINE = [
   { name: 'Publication', detail: 'GHCR, depuis main' },
 ]
 
+/**
+ * The medians printed by lighthouse.yml, copied by hand: update them, and the date in the text,
+ * from the summary of a run. Measured on 2026-12-23 with Lighthouse 13.9.0.
+ */
+const LIGHTHOUSE_SCORES = [
+  { page: 'Accueil du produit', performance: 100, accessibility: 100 },
+  { page: "Accueil d'une vitrine", performance: 100, accessibility: 100 },
+  { page: 'Demande de devis', performance: 100, accessibility: 100 },
+]
+
 const CHOICES = [
   {
     title: 'Monorepo pnpm',
@@ -165,6 +175,48 @@ export default function UnderTheHoodPage() {
           La mise en ligne reste manuelle{NBSP}: chaque image publiée porte le commit dont elle est
           issue, ce qui permet de choisir une version et d'y revenir.
         </p>
+      </section>
+
+      <section
+        aria-labelledby="lighthouse"
+        className="grid gap-6 px-5 lg:grid-cols-[5fr_11fr] lg:gap-16 lg:px-16"
+      >
+        <div className="flex flex-col gap-4">
+          <h2 id="lighthouse" className="text-heading-l">
+            Scores Lighthouse
+          </h2>
+          <p className="max-w-100 text-body-m text-text-secondary">
+            Médiane de cinq mesures par page, relevée le 23 décembre 2026 dans la CI, sur un build
+            de production servi en local, avec le profil mobile de Lighthouse. Chaque pull request
+            refait ces mesures et échoue sous 90 en performance ou 95 en accessibilité.
+          </p>
+        </div>
+        <table aria-labelledby="lighthouse" className="w-full text-left text-body-m">
+          <thead className="text-body-s text-text-secondary">
+            <tr>
+              <th scope="col" className="pb-3 font-normal">
+                Page
+              </th>
+              <th scope="col" className="pb-3 pl-4 text-right font-normal">
+                Performance
+              </th>
+              <th scope="col" className="pb-3 pl-4 text-right font-normal">
+                Accessibilité
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {LIGHTHOUSE_SCORES.map(({ page, performance, accessibility }) => (
+              <tr key={page} className="border-t border-border-subtle">
+                <th scope="row" className="py-5 text-label-m">
+                  {page}
+                </th>
+                <td className="py-5 pl-4 text-right font-mono">{performance}</td>
+                <td className="py-5 pl-4 text-right font-mono">{accessibility}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section
