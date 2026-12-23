@@ -1,0 +1,144 @@
+'use client'
+
+import { type DemoSession, demoSessionSchema } from '@etabli/shared/demo'
+import { ArrowUpRight, Mail, Power } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { z } from 'zod'
+
+import { ApiError, apiGet, apiSend } from '../../lib/api'
+import { formatTimeLeft } from '../../lib/format-date'
+import { openPage } from '../../lib/open-page'
+import { DEMO_MAILBOX } from './nav'
+
+const ENDED_PATH = '/demo/terminee'
+const LINK =
+  'hidden h-11 items-center gap-1.5 px-2 text-label-s hover:underline underline-offset-4 focus-visible:outline-text-inverse lg:flex'
+
+/** `null` for a visitor without a running demo: signed out with it, or signed in elsewhere. */
+async function loadSession(): Promise<DemoSession | null> {
+  try {
+    return await apiGet('/api/demo/session', demoSessionSchema, { cache: 'no-store' })
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+  }
+}
+
+/**
+ * The bar above the workspace of a demo (Figma 7:121). Asking for the session on each page also
+ * tells the API that the visitor is still there; leaving the page tells it the opposite, and the
+ * demo is deleted unless they come back.
+ */
+export function DemoBar() {
+  const pathname = usePathname()
+  // `undefined` until the first answer: the bar already takes its place, so nothing moves.
+  const [session, setSession] = useState<DemoSession | null>()
+  const [now, setNow] = useState<number>()
+  const [ending, setEnding] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let stale = false
+    function refresh() {
+      loadSession().then(
+        (answer) => {
+          if (stale) return
+          setNow(Date.now())
+          setSession(answer)
+        },
+        // The API is down for now: the bar keeps what it shows.
+        () => undefined,
+      )
+    }
+    function comeBack(event: PageTransitionEvent) {
+      // Restored by the Back button, as it was left: only the API must learn of the return.
+      if (event.persisted) refresh()
+    }
+    refresh()
+    window.addEventListener('pageshow', comeBack)
+    return () => {
+      stale = true
+      window.removeEventListener('pageshow', comeBack)
+    }
+  }, [pathname])
+
+  useEffect(() => {
+    function leave() {
+      navigator.sendBeacon('/api/demo/leave')
+    }
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+    }
+  }, [])
+
+  async function end() {
+    setEnding(true)
+    setFailed(false)
+    try {
+      await apiSend('POST', '/api/demo/end', undefined, z.undefined())
+      openPage(ENDED_PATH)
+    } catch (error) {
+      // Signed out: the demo has already ended, in another tab or on its own.
+      if (error instanceof ApiError && error.status === 401) {
+        openPage(ENDED_PATH)
+        return
+      }
+      setEnding(false)
+      setFailed(true)
+    }
+  }
+
+  if (session === null) return null
+  return (
+    <section
+      aria-label="Votre démo"
+      className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 bg-inverse px-4 text-text-inverse lg:px-6"
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5">
+        <p className="text-label-s">Démo privée</p>
+        {session !== undefined && now !== undefined && (
+          <>
+            <p className="text-text-inverse-muted">
+              Supprimée dans {formatTimeLeft(session.expiresAt, new Date(now))}
+            </p>
+            <p className="hidden text-text-inverse-muted xl:block">{session.credentials.email}</p>
+          </>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {/* On a narrow screen, the menu of the active business holds these links. In a new tab,
+            the workspace stays open: closing it would start the countdown to the deletion. */}
+        {session?.organizations.map(({ id, shortName, showcaseUrl }) => (
+          <a key={id} href={showcaseUrl} target="_blank" rel="noreferrer" className={LINK}>
+            Vitrine {shortName}
+            <span className="sr-only">, nouvel onglet</span>
+            <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
+          </a>
+        ))}
+        <Link href={DEMO_MAILBOX.href} className={LINK}>
+          <Mail size={16} strokeWidth={1.8} aria-hidden="true" />
+          Boîte mail
+        </Link>
+        <button
+          type="button"
+          disabled={ending}
+          onClick={() => void end()}
+          className="my-0.5 flex h-11 items-center gap-2 border border-text-inverse-muted px-3 text-label-s whitespace-nowrap hover:bg-inverse-soft focus-visible:outline-text-inverse disabled:opacity-50"
+        >
+          <Power size={16} strokeWidth={1.8} aria-hidden="true" className="max-sm:hidden" />
+          <span>
+            Terminer <span className="max-sm:sr-only">la démo</span>
+          </span>
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="w-full pb-2 text-body-s">
+          La démo n&apos;a pas pu être terminée. Réessayez dans un instant.
+        </p>
+      )}
+    </section>
+  )
+}

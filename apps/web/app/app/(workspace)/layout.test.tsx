@@ -60,6 +60,24 @@ describe('WorkspaceLayout', () => {
     expect(screen.getAllByRole('link', { name: 'Demandes, 34 non lues' })).toHaveLength(2)
   })
 
+  it.each([
+    ['demo-1', 1],
+    [null, 0],
+  ])('has a demo bar only in a demo: %s', async (demoInstanceId, count) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => undefined)),
+    )
+    vi.mocked(getWorkspaceSession).mockResolvedValue({
+      ...session,
+      activeOrganization: { ...lambert, demoInstanceId },
+    })
+    await renderLayout()
+
+    expect(screen.queryAllByRole('region', { name: 'Votre démo' })).toHaveLength(count)
+    vi.unstubAllGlobals()
+  })
+
   it('leads to the login page without a session', async () => {
     vi.mocked(getWorkspaceSession).mockResolvedValue(null)
 

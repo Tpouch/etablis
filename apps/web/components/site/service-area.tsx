@@ -1,7 +1,7 @@
 import { SERVICE_AREA_BANDS, type ServiceAreaBand } from '@etabli/shared/enums'
 import type { ServiceArea as ServiceAreaData } from '@etabli/shared/site'
 
-const BAND_LABELS: Record<ServiceAreaBand, string> = {
+export const BAND_LABELS: Record<ServiceAreaBand, string> = {
   lt15: 'Moins de 15 km',
   '15to30': 'De 15 à 30 km',
 }

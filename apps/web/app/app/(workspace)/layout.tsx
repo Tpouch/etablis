@@ -25,7 +25,7 @@ export default async function WorkspaceLayout({
       >
         Aller au contenu
       </a>
-      <DemoBarSlot />
+      <DemoBarSlot active={activeOrganization} />
       <div className="relative lg:flex">
         <Sidebar
           user={user}
