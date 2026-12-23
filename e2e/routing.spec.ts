@@ -41,6 +41,15 @@ test('a host without a business shows the 404 of the product', async ({ page, sh
   await expect(page.getByRole('heading', { name: 'Rien à cette adresse.' })).toBeVisible()
 })
 
+test('the workshop is a teapot', async ({ page }) => {
+  const response = await page.goto('/cafe')
+
+  expect(response?.status()).toBe(418)
+  await expect(page.getByRole('heading', { name: 'Je suis une théière.' })).toBeVisible()
+  await page.getByRole('link', { name: "Retourner à l'établi" }).click()
+  await expect(page).toHaveURL('/')
+})
+
 test('the root host does not expose the internal showcase routes', async ({ page }) => {
   const response = await page.goto('/sites/menuiserie-lambert')
 

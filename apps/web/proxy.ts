@@ -97,6 +97,19 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   return respondWithNonce(request, (init) => NextResponse.rewrite(url, { ...init, status }))
 }
 
+function rootResponse(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl
+  if (pathname === '/sites' || pathname.startsWith('/sites/')) {
+    return NextResponse.rewrite(new URL('/404', request.url))
+  }
+  // A page cannot choose its own status: the Easter egg gets its 418 here.
+  if (pathname === '/cafe') return NextResponse.rewrite(request.url, { status: 418 })
+  if (isWorkspace(pathname)) {
+    return respondWithNonce(request, (init) => NextResponse.next(init))
+  }
+  return NextResponse.next()
+}
+
 /**
  * Host routing (build design §5.2). A showcase host `<slug>.<ROOT_DOMAIN>` is served from the
  * internal `/sites/<slug>` routes, which the root host never exposes; any other host gets a 404.
@@ -123,14 +136,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       return response
     }
     case 'root':
-      if (internal) return notFound()
-      if (pathname === '/sites' || pathname.startsWith('/sites/')) {
-        return NextResponse.rewrite(new URL('/404', request.url))
-      }
-      if (isWorkspace(pathname)) {
-        return respondWithNonce(request, (init) => NextResponse.next(init))
-      }
-      return NextResponse.next()
+      return internal ? notFound() : rootResponse(request)
     case 'invalid':
       return isPassThrough(pathname) ? NextResponse.next() : notFound()
   }
