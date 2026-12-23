@@ -27,7 +27,8 @@ const MEGABYTE = 1024 * 1024
 
 const FORMATS = formatNames(PHOTO_MIME_TYPES)
 
-function fileKey(file: File): string {
+/** Tells two picked photos apart: `Upload` never lists the same file twice. */
+export function fileKey(file: File): string {
   return `${file.name}-${String(file.size)}-${String(file.lastModified)}`
 }
 
@@ -113,7 +114,8 @@ export function Upload({
       </label>
 
       {error !== undefined && (
-        <p id={`${id}-error`} className="-mt-3 text-body-s text-error">
+        // An alert: it appears as soon as a file is refused, with no submit to move the focus.
+        <p id={`${id}-error`} role="alert" className="-mt-3 text-body-s text-error">
           {error}
         </p>
       )}
@@ -160,7 +162,8 @@ export function Upload({
   )
 }
 
-function Thumb({ file, onRemove }: Readonly<{ file: File; onRemove: () => void }>) {
+/** A picked photo, before it is sent. Fills its parent, which sets the size. */
+export function PhotoPreview({ file }: Readonly<{ file: File }>) {
   // The ref creates the preview URL and revokes it on detach, so Strict Mode's second attach still
   // gets a live one. Memoised on the file, so a re-render does not reload the image.
   const preview = useCallback(
@@ -174,12 +177,15 @@ function Thumb({ file, onRemove }: Readonly<{ file: File; onRemove: () => void }
     },
     [file],
   )
+  // A local blob preview: nothing for next/image to optimise.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img alt={file.name} ref={preview} className="absolute inset-0 size-full object-cover" />
+}
 
+function Thumb({ file, onRemove }: Readonly<{ file: File; onRemove: () => void }>) {
   return (
     <div className="relative size-24 overflow-hidden bg-sunken">
-      {/* A local blob preview: nothing for next/image to optimise. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img alt={file.name} ref={preview} className="absolute inset-0 size-full object-cover" />
+      <PhotoPreview file={file} />
       <button
         type="button"
         onClick={onRemove}
