@@ -72,6 +72,9 @@ export function decoyReference(now: Date): string {
  * year: a transaction-scoped advisory lock on the organization makes two concurrent requests take
  * one number each. A mail that fails is logged; the request stays recorded.
  *
+ * A `submissionId` already recorded is a retry whose first answer was lost: it gets the reference
+ * of the recorded request, and nothing is stored or mailed again.
+ *
  * Throws `UnknownServiceError`, or the errors of `processImage` for a photo it refuses, before
  * anything is stored.
  */
@@ -102,12 +105,14 @@ export async function createQuoteRequest(
     }
   }
 
-  let reference: string
+  let saved: { id: string; reference: string; isRetry: boolean }
   try {
     // Files first: a row never points at a missing file.
     for (const { key, image } of files) await storage.put(key, image.bytes, image.mime)
-    reference = await db.transaction(async (tx) => {
+    saved = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${org.id}))`)
+      const sent = await findSubmission(tx, org.id, input.submissionId)
+      if (sent) return { ...sent, isRetry: true }
       // The business may have removed the service since the check above. The lock keeps it until
       // the request that references it is saved.
       if (input.serviceId !== null) await lockService(tx, org.id, input.serviceId)
@@ -128,6 +133,7 @@ export async function createQuoteRequest(
         email: input.email,
         phone: input.phone,
         contactPreference: input.contactPreference,
+        submissionId: input.submissionId,
         status: 'new',
         consentAt: now,
         createdAt: now,
@@ -152,15 +158,39 @@ export async function createQuoteRequest(
           })),
         )
       }
-      return next
+      return { id, reference: next, isRetry: false }
     })
   } catch (error) {
     await removeFiles()
     throw error
   }
+  const { reference } = saved
+  if (saved.isRetry) {
+    await removeFiles()
+    return { id: saved.id, reference }
+  }
 
   await sendMails(deps, org, input, { reference, workType, photoCount: files.length }, log)
   return { id, reference }
+}
+
+/** The request recorded by an earlier attempt. Call it under the organization's lock. */
+async function findSubmission(
+  tx: Tx,
+  organizationId: string,
+  submissionId: string | undefined,
+): Promise<{ id: string; reference: string } | undefined> {
+  if (submissionId === undefined) return undefined
+  const [found] = await tx
+    .select({ id: quoteRequest.id, reference: quoteRequest.reference })
+    .from(quoteRequest)
+    .where(
+      and(
+        eq(quoteRequest.organizationId, organizationId),
+        eq(quoteRequest.submissionId, submissionId),
+      ),
+    )
+  return found
 }
 
 /** The organization's next reference for `year`. Call it under the organization's lock. */

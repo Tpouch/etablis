@@ -173,6 +173,8 @@ describe('seedTemplates', () => {
         ...request,
         timeframeDependsOnOtherWork: request.timeframeDepends,
         consent: true,
+        // The seed writes the rows itself: no form sent them.
+        submissionId: undefined,
       }
       expect(quoteRequestCreateSchema.safeParse(input).error).toBeUndefined()
       expect(request.email).toMatch(/\.example$/)
