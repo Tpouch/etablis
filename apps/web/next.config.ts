@@ -1,9 +1,10 @@
 import { MAX_PHOTO_BYTES, MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import type { NextConfig } from 'next'
-import { PHASE_PRODUCTION_BUILD } from 'next/constants'
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { fileURLToPath } from 'node:url'
 
 import { apiInternalUrl } from './lib/api-internal-url'
+import { securityHeaders } from './security-headers'
 
 // The repo has a single .env, at its root; CI and containers have none. Variables already set in
 // the environment win. Not `@next/env`: Next has already loaded apps/web with it, and it caches
@@ -35,6 +36,11 @@ export default function nextConfig(phase: string): NextConfig {
           as: '*.css',
         },
       },
+    },
+    // Every host and every path: the rewritten showcase pages and the 404s included.
+    headers() {
+      const isProd = phase !== PHASE_DEVELOPMENT_SERVER
+      return Promise.resolve([{ source: '/:path*', headers: securityHeaders({ isProd }) }])
     },
     // The browser only talks to the web origin: the API is reached through this rewrite.
     rewrites() {
