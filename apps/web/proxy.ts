@@ -102,6 +102,8 @@ function rootResponse(request: NextRequest): NextResponse {
   if (pathname === '/sites' || pathname.startsWith('/sites/')) {
     return NextResponse.rewrite(new URL('/404', request.url))
   }
+  // A page cannot choose its own status: the Easter egg gets its 418 here.
+  if (pathname === '/cafe') return NextResponse.rewrite(request.url, { status: 418 })
   if (isWorkspace(pathname)) {
     return respondWithNonce(request, (init) => NextResponse.next(init))
   }

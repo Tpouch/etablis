@@ -140,6 +140,14 @@ describe('proxy', () => {
     expect(response.headers.get('x-robots-tag')).toBeNull()
   })
 
+  it('answers 418 to who asks the product for coffee', async () => {
+    const response = await proxy(requestFor('localhost:3000', '/cafe'))
+
+    expect(response.status).toBe(418)
+    expect(getRewrittenUrl(response)).toBe('http://localhost:3000/cafe')
+    expect((await proxy(requestFor('menuiserie-lambert.localhost:3000', '/cafe'))).status).toBe(404)
+  })
+
   it('lets the other pages of the root host through', async () => {
     const response = await proxy(requestFor('localhost:3000', '/app'))
 
