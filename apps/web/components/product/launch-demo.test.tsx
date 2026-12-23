@@ -85,6 +85,15 @@ describe('LaunchDemo', () => {
     expect((await axe(container)).violations).toEqual([])
   })
 
+  it('opens the workspace with a full page load, so that its own CSP applies', async () => {
+    render(<LaunchDemo />)
+    await userEvent.click(launchButton())
+    // A `next/link` prevents the default action, and stays in the document of the product page.
+    const link = await screen.findByRole('link', { name: "Ouvrir l'espace pro" })
+
+    expect(fireEvent.click(link)).toBe(true)
+  })
+
   it('keeps the credentials out of the URL and of the browser storage', async () => {
     render(<LaunchDemo />)
     await userEvent.click(launchButton())

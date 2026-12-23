@@ -4,3 +4,9 @@ packages:
   - scripts
 
 engineStrict: true
+
+overrides:
+  # Only read by Lighthouse CI for a YAML config, and ours is a .cjs file. js-yaml 4 and 5 bring
+  # argparse 2 and 3, under Python licences that ADR 0003 does not approve; js-yaml 3 is MIT with
+  # an MIT argparse.
+  '@lhci/utils>js-yaml': ^3.14.2
