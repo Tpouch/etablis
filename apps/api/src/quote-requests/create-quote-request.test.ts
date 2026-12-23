@@ -187,6 +187,45 @@ describe('createQuoteRequest', () => {
     expect(storage.files.size).toBe(0)
   })
 
+  it('reports why the request was not saved even if its photos cannot be removed', async () => {
+    const { deps, storage } = await setup()
+    const org = { ...(await businessOrg('atelier-a')), id: 'missing-organization' }
+    const cleanup = new Error('disk unplugged')
+    vi.spyOn(storage, 'deletePrefix').mockRejectedValue(cleanup)
+
+    await expect(createQuoteRequest(deps, org, input, [jpeg], log)).rejects.not.toBe(cleanup)
+
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: cleanup }),
+      expect.any(String),
+    )
+  })
+
+  it('records a request sent again once, and mails it once', async () => {
+    const { deps, storage, mailer } = await setup()
+    const org = await businessOrg('atelier-a')
+    const submission = { ...input, submissionId: '3f0c6f0e-8a57-4a39-9d43-0a4b7c1f2d11' }
+
+    const first = await createQuoteRequest(deps, org, submission, [jpeg], log)
+    const again = await createQuoteRequest(deps, org, submission, [jpeg], log)
+
+    expect(again).toEqual(first)
+    expect(await db.$count(quoteRequest)).toBe(1)
+    expect(storage.files.size).toBe(1)
+    expect(mailer.sent).toHaveLength(2)
+  })
+
+  it('never takes the request of another business for a retry', async () => {
+    const { deps } = await setup()
+    const submission = { ...input, submissionId: '3f0c6f0e-8a57-4a39-9d43-0a4b7c1f2d11' }
+
+    const a = await createQuoteRequest(deps, await businessOrg('atelier-a'), submission, [], log)
+    const b = await createQuoteRequest(deps, await businessOrg('atelier-b'), submission, [], log)
+
+    expect(b.id).not.toBe(a.id)
+    expect(await db.$count(quoteRequest)).toBe(2)
+  })
+
   it('takes the work type from the service, read within the organization', async () => {
     const { deps } = await setup()
     const a = await businessOrg('atelier-a')

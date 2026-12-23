@@ -15,6 +15,13 @@
       "when": 1796680218102,
       "tag": "0001_demo_instance_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798022043210,
+      "tag": "0002_quote_submission",
+      "breakpoints": true
     }
   ]
 }

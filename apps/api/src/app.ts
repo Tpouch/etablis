@@ -25,7 +25,7 @@ import projectsRoutes from './modules/projects/routes'
 import publicSiteRoutes from './modules/public-site/routes'
 import requestsRoutes from './modules/requests/routes'
 import siteRoutes from './modules/site/routes'
-import { Refusal } from './refusal'
+import { invalidRequest, Refusal } from './refusal'
 import { compileTrustProxy } from './trust-proxy'
 
 declare module 'fastify' {
@@ -82,6 +82,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       error: name.toLowerCase().replaceAll(/\W+/g, '_'),
       message: error instanceof Error ? error.message : name,
     })
+  })
+  // Postgres cannot store the NUL character: in a query, it would fail as an internal error.
+  app.addHook('onRequest', (request, _reply, next) => {
+    if (request.url.includes('%00'))
+      next(invalidRequest([{ path: ['url'], message: 'Adresse invalide.' }]))
+    else next()
   })
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'not_found' }))
 

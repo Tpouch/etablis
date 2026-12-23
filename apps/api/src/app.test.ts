@@ -52,6 +52,18 @@ const photo = (index: number): Part => ({
 })
 
 describe('buildApp', () => {
+  it.each(['/api/public/sites/%00', '/api/app/requests?q=a%00b', '/api/app/projects/%00'])(
+    'refuses the NUL character in %s',
+    async (url) => {
+      const { app } = await createTestApp()
+
+      const response = await app.inject({ method: 'GET', url })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toMatchObject({ error: 'invalid_request' })
+    },
+  )
+
   it('answers the health check', async () => {
     const { app } = await createTestApp()
 

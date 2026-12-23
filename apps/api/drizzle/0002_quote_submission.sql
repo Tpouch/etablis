@@ -1,0 +1,2 @@
+ALTER TABLE "quote_request" ADD COLUMN "submission_id" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "quote_request_submission_idx" ON "quote_request" USING btree ("organization_id","submission_id");
