@@ -124,8 +124,6 @@ jobs:
 
       - name: Start the stack
         run: |
-          # The network web shares with Nginx Proxy Manager in production.
-          docker network create etabli-edge
           # Healthy means the API applied the migrations, then answered on /api/health,
           # and web answered on /.
           docker compose up --detach --wait --wait-timeout 180
@@ -156,9 +154,14 @@ jobs:
           test "$(echo "$first" | head -n 1 | cut -d '|' -f 1)" = 2
           test "$first" = "$second"
 
+      # The port Nginx Proxy Manager forwards to in production.
+      - name: Request web on its published port
+        run: |
+          curl -fsS -H "Host: $ROOT_DOMAIN" http://127.0.0.1:3100/api/health
+
       # After the seed, so the pages and the photo exist. Sent from a container on
-      # etabli-edge, as Nginx Proxy Manager does: web publishes no port. It also runs a
-      # demo from start to end, with a quote request padded from a seed photo.
+      # etabli-edge, with the headers Nginx Proxy Manager sets. It also runs a demo from
+      # start to end, with a quote request padded from a seed photo.
       - name: Request web as Nginx Proxy Manager would
         run: |
           PHOTO_PATH=$(docker compose exec -T postgres psql -U etabli -d etabli -tAc "select

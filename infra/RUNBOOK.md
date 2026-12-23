@@ -7,15 +7,15 @@ file: secrets live in the stack's env file on the server only.
 
 `infra/docker-compose.prod.yml` holds four services:
 
-| Service    | Image                                     | Reachable from                               |
-| ---------- | ----------------------------------------- | -------------------------------------------- |
-| `web`      | `ghcr.io/tpouch/etablis-web:<tag>`        | Nginx Proxy Manager (`etabli-edge`, `:3000`) |
-| `api`      | `ghcr.io/tpouch/etablis-api:<tag>`        | `web` only, through its `/api` rewrite       |
-| `postgres` | `postgres:17`                             | `api` only                                   |
-| `mailpit`  | `axllent/mailpit` (SMTP and UI, internal) | `api` only                                   |
+| Service    | Image                                     | Reachable from                             |
+| ---------- | ----------------------------------------- | ------------------------------------------ |
+| `web`      | `ghcr.io/tpouch/etablis-web:<tag>`        | Nginx Proxy Manager (host port `WEB_PORT`) |
+| `api`      | `ghcr.io/tpouch/etablis-api:<tag>`        | `web` only, through its `/api` rewrite     |
+| `postgres` | `postgres:17`                             | `api` only                                 |
+| `mailpit`  | `axllent/mailpit` (SMTP and UI, internal) | `api` only                                 |
 
-- No service publishes a port. Only `web` is reachable from outside the stack, on `etabli-edge`,
-  a network it shares with Nginx Proxy Manager and nothing else (section 5).
+- Only `web` publishes a port, which the host's firewall keeps for Nginx Proxy Manager
+  (section 5).
 - Checks from the server run inside the containers, with `docker compose exec` (section 4).
 - The `api` container applies pending migrations, then starts. Uploaded files live in the `storage`
   volume, the database in `pgdata`, the demo mailbox in `mailpit`.
@@ -58,6 +58,7 @@ variables, never a committed file):
   `docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}'`).
   The stack creates this network with `internal: true`: the API, Postgres and Mailpit have no
   route to the outside.
+- `WEB_PORT`: the host port `web` publishes, `3100` unless something else on the host uses it.
 - `IMAGE_TAG`: `latest`, or the full 40-character commit sha of a published image, to pin a
   version (and to roll back).
 
@@ -86,15 +87,12 @@ Check from the server once the stack is healthy, after every deploy:
 
 ```sh
 docker compose -p <project> exec web wget -qO- http://127.0.0.1:3000/api/health  # {"status":"ok"}
-docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{end}}'
 docker inspect -f '{{.Name}}: {{range $net, $_ := .NetworkSettings.Networks}}{{$net}} {{end}}' \
   $(docker compose -p <project> ps -q api web)
 ```
 
 - The first goes through `web`'s `/api` rewrite to the API.
-- The second must list only the Nginx Proxy Manager container and `web`: any other container on
-  `etabli-edge` could fake the visitor addresses the API rate-limits (section 5).
-- The third must show `api` on `<project>_internal` only, and `web` on `<project>_internal` and
+- The second must show `api` on `<project>_internal` only, and `web` on `<project>_internal` and
   `etabli-edge` only (`{{json .NetworkSettings.Networks}}` gives the details). The case to watch
   is Coolify, which can attach every container of a resource to its own per-resource network and
   to its proxy's: the API would then be reachable without going through `web`, and `web` from
@@ -102,34 +100,45 @@ docker inspect -f '{{.Name}}: {{range $net, $_ := .NetworkSettings.Networks}}{{$
 
 ## 5. Proxy host (Nginx Proxy Manager)
 
-`web` sits on `etabli-edge`, a network it shares with Nginx Proxy Manager and **nothing else**.
-Create it once, before the first deploy:
+Nginx Proxy Manager runs on another machine (`192.168.1.40`), so `web` publishes a port on the
+Docker host: `WEB_PORT`, `3100` by default. Next's `/api` rewrite forwards `X-Forwarded-For` as it
+receives it, so anything that can reach this port could pick the address the API rate-limits: the
+host's firewall must keep it for Nginx Proxy Manager.
+
+A rule in `ufw` has no effect on a port published by Docker: it goes in the `DOCKER-USER` chain. As
+root on the Docker host, save this as `/etc/systemd/system/etabli-firewall.service`, so that the
+rule comes back after a reboot:
+
+```ini
+[Unit]
+Description=Keep the Etabli web port for Nginx Proxy Manager
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment="RULE=-p tcp -m conntrack --ctstate DNAT --ctorigdstport 3100 --ctdir ORIGINAL ! -s 192.168.1.40 -j DROP"
+ExecStart=/bin/sh -c 'iptables -C DOCKER-USER $RULE 2>/dev/null || iptables -I DOCKER-USER $RULE'
+ExecStop=/bin/sh -c 'iptables -D DOCKER-USER $RULE'
+
+[Install]
+WantedBy=multi-user.target
+```
 
 ```sh
-docker network create etabli-edge
+systemctl daemon-reload
+systemctl enable --now etabli-firewall
+iptables -S DOCKER-USER   # shows the DROP rule
 ```
 
-Then attach Nginx Proxy Manager to it, in its own stack, next to the networks it already has. A
-static `ipv4_address` is no longer needed on any of them:
-
-```yaml
-services:
-  app:
-    networks:
-      default: {} # keep every network it is already on
-      etabli-edge: {}
-networks:
-  etabli-edge:
-    external: true
-```
-
-Attach no other container to `etabli-edge`: Next's `/api` rewrite forwards `X-Forwarded-For` as
-it receives it, so anything that can reach `web:3000` could pick the address the API rate-limits.
+Do it before the first deploy. Change `3100` in the rule if you change `WEB_PORT`.
 
 One proxy host serves both the product and every showcase site:
 
 - **Details**: domain names `etabli.devgoblin.fr` and `*.etabli.devgoblin.fr`, scheme `http`,
-  forward hostname `etabli-web` (the alias `web` has on `etabli-edge`), port `3000`. Leave
+  forward hostname the Docker host's address, port `3100` (`WEB_PORT`). Leave
   **Cache Assets** off (Next sets its own cache headers). **Block Common Exploits** can stay on.
 - **SSL**: the wildcard certificate, **Force SSL**, **HTTP/2 Support**, **HSTS Enabled** and
   **HSTS Subdomains**.
@@ -165,8 +174,8 @@ One proxy host serves both the product and every showcase site:
 The visitor's address reaches the API's rate limits through three links, and each one is needed:
 
 1. Nginx Proxy Manager overwrites `X-Forwarded-For` with the address of the connection.
-2. Only Nginx Proxy Manager can reach `web`: `etabli-edge` holds nothing else, and `web`
-   publishes no port.
+2. Only Nginx Proxy Manager can reach `web`: the firewall rule drops every other address on the
+   port `web` publishes.
 3. `web` passes the header on unchanged: the `/api` rewrite forwards it as it is, and the web
    server's own calls relay the visitor's `X-Forwarded-For` (read with `next/headers`). The API
    trusts it only from the internal network, where `web` is its one hop (section 3).
@@ -177,11 +186,11 @@ Check the result:
 curl -sI https://etabli.devgoblin.fr | grep -i strict-transport-security
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://etabli.devgoblin.fr/internal/revalidate
 docker exec <npm container> grep -n 'X-Forwarded-For' /data/nginx/proxy_host/<id>.conf
-docker network inspect etabli-edge --format '{{range .Containers}}{{.Name}} {{end}}'
+curl -m 5 http://<docker host>:3100/api/health   # from a machine other than 192.168.1.40
 ```
 
 The second command must print `404`. The third must show only the `$remote_addr` line, never
-`$proxy_add_x_forwarded_for`. The fourth must list only the Nginx Proxy Manager container and `web`.
+`$proxy_add_x_forwarded_for`. The fourth must time out.
 
 ## 6. Seed the template businesses
 
@@ -268,22 +277,3 @@ reviewed. To take a new one, read the digest of its tag and replace it, in its o
 ```sh
 docker buildx imagetools inspect node:24-alpine --format '{{json .Manifest.Digest}}'
 ```
-
-### Migrating from the `proxy` network
-
-Stacks deployed before `etabli-edge` reached `web` over the shared `proxy` network, trusted Nginx
-Proxy Manager's static address (`PROXY_IP`) and published `web` on the loopback port (`WEB_PORT`).
-To move one, in this order:
-
-1. Create the network: `docker network create etabli-edge`.
-2. Attach Nginx Proxy Manager to it (section 5) and redeploy its stack. This recreates its
-   container, so every site it serves is down for a few seconds. Its `ipv4_address` on `proxy` can
-   go at the same time.
-3. Deploy the new version of this stack. The proxy host keeps working: on `etabli-edge`, `web`
-   still answers to its service name.
-4. Check the networks with the commands of section 4: only Nginx Proxy Manager and `web` on
-   `etabli-edge`, and `api` on the internal network only.
-5. In the proxy host, set the forward hostname to `etabli-web` (section 5).
-6. Remove `PROXY_NETWORK`, `PROXY_IP` and `WEB_PORT` from the stack's environment: nothing reads
-   them any more. Keep the `proxy` network if other stacks use it.
-7. Seed the template businesses (section 6), then add the showcase monitor (section 7).
