@@ -78,6 +78,8 @@ export function QuoteForm({ site }: Readonly<{ site: SiteView }>) {
   // Set at once, unlike the state: a second click comes before the button is rendered disabled.
   const sendingRef = useRef(false)
   const stepRef = useRef<HTMLDivElement>(null)
+  // The last attempt: sent again unchanged, it keeps its id and is recorded once.
+  const attempt = useRef<{ id: string; answers: string; photos: File[] }>(undefined)
 
   const draft = linkedService === undefined ? stored : { ...stored, serviceId: linkedService }
   const work = chosenWork(services, draft.serviceId)
@@ -149,7 +151,12 @@ export function QuoteForm({ site }: Readonly<{ site: SiteView }>) {
     sendingRef.current = true
     setStatus('sending')
     setFailure(undefined)
-    const result = await submitQuote(organization.slug, request, photos)
+    const answers = JSON.stringify(request)
+    if (attempt.current?.answers !== answers || attempt.current.photos !== photos) {
+      attempt.current = { id: crypto.randomUUID(), answers, photos }
+    }
+    const submission = { ...request, submissionId: attempt.current.id }
+    const result = await submitQuote(organization.slug, submission, photos)
     if (result.ok) {
       setStatus('sent')
       clear()

@@ -125,6 +125,7 @@ describe('QuoteForm', () => {
         workType: 'Dressings et placards',
         timeframeDependsOnOtherWork: false,
         consent: true,
+        submissionId: expect.any(String) as string,
       },
       [expect.objectContaining({ name: 'mur.jpg' })],
     )
@@ -181,6 +182,10 @@ describe('QuoteForm', () => {
       expect(replace).toHaveBeenCalledOnce()
     })
     expect(vi.mocked(submitQuote).mock.calls.map(([, , photos]) => photos.length)).toEqual([1, 1])
+    // The same id: the API records the request once, even if only its answer was lost.
+    const [first, second] = vi.mocked(submitQuote).mock.calls.map(([, sent]) => sent.submissionId)
+    expect(first).toBeTruthy()
+    expect(second).toBe(first)
   })
 
   it('returns to the previous step with the Back button', async () => {
