@@ -3,6 +3,7 @@ import type { NextConfig } from 'next'
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { fileURLToPath } from 'node:url'
 
+import { BAIT_PATH } from './components/product/links'
 import { apiInternalUrl } from './lib/api-internal-url'
 import { securityHeaders } from './security-headers'
 
@@ -41,6 +42,9 @@ export default function nextConfig(phase: string): NextConfig {
     headers() {
       const isProd = phase !== PHASE_DEVELOPMENT_SERVER
       return Promise.resolve([{ source: '/:path*', headers: securityHeaders({ isProd }) }])
+    },
+    redirects() {
+      return Promise.resolve([{ source: BAIT_PATH, destination: '/cafe', permanent: false }])
     },
     // The browser only talks to the web origin: the API is reached through this rewrite.
     rewrites() {
