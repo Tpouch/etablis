@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { MAX_PHOTO_BYTES, MAX_QUOTE_PHOTOS } from '@etabli/shared/quote-request'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { BAIT_PATH } from './components/product/links'
 import { securityHeaders } from './security-headers'
 
 // Spied before the config is imported, so the developer's own .env stays out of the tests.
@@ -36,6 +37,14 @@ describe('next config', () => {
       source: '/api/:path*',
       destination: 'http://api:4000/api/:path*',
     })
+  })
+
+  it('sends the hidden link of the footer to the teapot, for now only', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000')
+
+    expect(await nextConfig(PHASE_PRODUCTION_BUILD).redirects?.()).toEqual([
+      { source: BAIT_PATH, destination: '/cafe', permanent: false },
+    ])
   })
 
   it('drops a trailing slash from API_INTERNAL_URL', async () => {

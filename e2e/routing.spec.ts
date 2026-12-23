@@ -50,6 +50,17 @@ test('the workshop is a teapot', async ({ page }) => {
   await expect(page).toHaveURL('/')
 })
 
+test('the hidden link of the footer leads to the teapot', async ({ page }) => {
+  await page.goto('/')
+  const bait = page.getByRole('contentinfo').locator('a[hidden]')
+  await expect(bait).toBeHidden()
+
+  const response = await page.goto((await bait.getAttribute('href')) ?? '')
+
+  expect(response?.status()).toBe(418)
+  await expect(page).toHaveURL('/cafe')
+})
+
 test('a scraper gets the teapot, a search engine gets the page', async ({ page, showcaseUrl }) => {
   for (const url of ['/', showcaseUrl('menuiserie-lambert')]) {
     const visit = (name: string) =>
