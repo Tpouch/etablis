@@ -30,7 +30,7 @@ export function AppBar({
         <Search size={18} strokeWidth={1.8} aria-hidden="true" />
       </Link>
       <MenuButton
-        label={`Menu, ${active.name}`}
+        label={`Menu ${initials(active.name)}, ${active.name}`}
         trigger={initials(active.name)}
         buttonClassName="flex size-11 items-center justify-center bg-brand text-label-s text-on-brand"
         panelClassName="top-full right-0 mt-1 w-72"
