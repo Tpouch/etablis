@@ -7,7 +7,6 @@ import {
 } from '@etabli/shared/demo'
 import { apiErrorSchema } from '@etabli/shared/errors'
 import { ArrowUpRight } from 'lucide-react'
-import Link from 'next/link'
 import { type ReactNode, useEffect, useId, useState } from 'react'
 
 import { ApiError, apiGet, apiSend } from '../../lib/api'
@@ -69,6 +68,9 @@ type State =
 /**
  * Starts the visitor's own demo instance, signed in by the API, then shows its credentials and
  * the way into its workspace. A demo already running is only replaced when the visitor asks to.
+ *
+ * Plain links to the workspace, not `next/link`: a CSP belongs to the document it came with, so
+ * only a full page load swaps the policy of this page for the stricter one of the workspace.
  */
 export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
   const [state, setState] = useState<State>({ step: 'idle' })
@@ -113,7 +115,7 @@ export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
           démo.
         </p>
         <Button asChild icon={ArrowUpRight}>
-          <Link href={redirectTo}>Ouvrir l'espace pro</Link>
+          <a href={redirectTo}>Ouvrir l'espace pro</a>
         </Button>
       </Panel>
     )
@@ -123,7 +125,8 @@ export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
     return (
       <Panel title="Une démo est déjà en cours" className={className}>
         <Button asChild icon={ArrowUpRight}>
-          <Link href="/app">Reprendre ma démo</Link>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- see above */}
+          <a href="/app">Reprendre ma démo</a>
         </Button>
         <Button variant="secondary" onClick={() => void launch(true)}>
           Repartir de zéro
