@@ -12,6 +12,18 @@ test('a showcase host shows its business and stays out of search engines', async
   await expect(page.getByText('Site de démonstration, entreprise fictive')).toBeVisible()
 })
 
+test('the product and the showcase sites have their icons', async ({ page, showcaseUrl }) => {
+  for (const url of ['/', showcaseUrl('menuiserie-lambert')]) {
+    await page.goto(url)
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href')
+      const icon = await page.request.get(new URL(href ?? '', page.url()).href)
+      expect(icon.status(), `${rel} of ${url}`).toBe(200)
+      expect(icon.headers()['content-type']).toContain('image/')
+    }
+  }
+})
+
 test('a page that a showcase does not have shows its 404', async ({ page, showcaseUrl }) => {
   const response = await page.goto(showcaseUrl('menuiserie-lambert', '/tarifs'))
 

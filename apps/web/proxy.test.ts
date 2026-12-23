@@ -120,10 +120,12 @@ describe('proxy', () => {
     expect(lookUpSite).not.toHaveBeenCalled()
   })
 
-  it("lets Next's own files through on a showcase host, with the robots header", async () => {
-    const response = await proxy(
-      requestFor('menuiserie-lambert.localhost:3000', '/_next/image?url=%2Fa.webp&w=256&q=75'),
-    )
+  it.each([
+    '/_next/image?url=%2Fa.webp&w=256&q=75',
+    '/icon.svg?icon.0abc.svg',
+    '/apple-icon.png?apple-icon.0abc.png',
+  ])('lets %s through on a showcase host, with the robots header', async (path) => {
+    const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', path))
 
     expect(isRewrite(response)).toBe(false)
     expect(response.headers.get('x-middleware-next')).toBe('1')

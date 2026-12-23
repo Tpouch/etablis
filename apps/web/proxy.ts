@@ -23,6 +23,9 @@ export const SITE_PAGES: ReadonlySet<string> = new Set([
 /** Served on a showcase host whose site does not exist (`app/sites/%5Fintrouvable`). */
 const UNKNOWN_SITE_PATH = '/sites/_introuvable'
 
+/** The icons of `app/`, the same on every host. */
+const ICONS: ReadonlySet<string> = new Set(['/icon.svg', '/apple-icon.png'])
+
 function notFound(): NextResponse {
   return new NextResponse('Not found', { status: 404 })
 }
@@ -78,7 +81,7 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   if (pathname.startsWith('/api/')) {
     return NextResponse.rewrite(new URL(`${pathname}${search}`, apiInternalUrl()))
   }
-  if (pathname.startsWith('/_next/')) return NextResponse.next()
+  if (pathname.startsWith('/_next/') || ICONS.has(pathname)) return NextResponse.next()
   // Decided here, before any render: Next only sends a `notFound()` rendered at request time as
   // its bare error shell, and a rendered 404 must not depend on the route cache either.
   const site = await lookUpSite(slug, request.headers.get('x-forwarded-for'))
