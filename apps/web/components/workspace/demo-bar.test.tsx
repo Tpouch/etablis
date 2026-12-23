@@ -31,7 +31,12 @@ const sendBeacon = vi.fn()
 const refused = (status: number) => Promise.resolve(Response.json({ error: 'refused' }, { status }))
 
 const bar = () => screen.queryByRole('region', { name: 'Votre démo' })
-const clickEnd = () => userEvent.click(screen.getByRole('button', { name: 'Terminer la démo' }))
+const endButton = () => screen.getByRole('button', { name: 'Terminer la démo' })
+const confirm = () => userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+async function clickEnd() {
+  await userEvent.click(endButton())
+  await confirm()
+}
 const sessionReads = (count: number) =>
   waitFor(() => {
     expect(session).toHaveBeenCalledTimes(count)
@@ -110,6 +115,31 @@ describe('DemoBar', () => {
     expect(sendBeacon).toHaveBeenCalledTimes(1)
   })
 
+  it('asks before it ends the demo, with the focus on the way back', async () => {
+    const { container } = render(<DemoBar />)
+    await sessionReads(1)
+
+    await userEvent.click(endButton())
+
+    expect(screen.getByRole('group', { name: /^Terminer la démo/ }).textContent).toContain(
+      'seront effacés',
+    )
+    expect(document.activeElement?.textContent).toBe('Continuer la démo')
+    expect(end).not.toHaveBeenCalled()
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('keeps the demo when the visitor changes their mind', async () => {
+    render(<DemoBar />)
+    await userEvent.click(endButton())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer la démo' }))
+
+    expect(screen.queryByRole('button', { name: 'Tout effacer' })).toBeNull()
+    expect(document.activeElement).toBe(endButton())
+    expect(end).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['ends the demo', () => Promise.resolve(new Response(null, { status: 204 }))],
     ['follows a demo already ended', () => refused(404)],
@@ -132,7 +162,7 @@ describe('DemoBar', () => {
     expect((await screen.findByRole('alert')).textContent).toContain("n'a pas pu être terminée")
     expect(openPage).not.toHaveBeenCalled()
 
-    await clickEnd()
+    await confirm()
     expect(openPage).toHaveBeenCalledWith('/demo/terminee')
   })
 })
