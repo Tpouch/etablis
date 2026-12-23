@@ -2,6 +2,7 @@ import { parseShowcaseHost } from '@etabli/shared/host'
 import { type NextRequest, NextResponse } from 'next/server'
 
 import { apiInternalUrl } from './lib/api-internal-url'
+import { isScraper } from './lib/scrapers'
 import { lookUpSite } from './lib/site-lookup'
 import { contentSecurityPolicy, CSP_HEADER } from './security-headers'
 
@@ -22,6 +23,9 @@ export const SITE_PAGES: ReadonlySet<string> = new Set([
 
 /** Served on a showcase host whose site does not exist (`app/sites/%5Fintrouvable`). */
 const UNKNOWN_SITE_PATH = '/sites/_introuvable'
+
+/** The icons of `app/`, the same on every host. */
+const ICONS: ReadonlySet<string> = new Set(['/icon.svg', '/apple-icon.png'])
 
 function notFound(): NextResponse {
   return new NextResponse('Not found', { status: 404 })
@@ -78,7 +82,7 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   if (pathname.startsWith('/api/')) {
     return NextResponse.rewrite(new URL(`${pathname}${search}`, apiInternalUrl()))
   }
-  if (pathname.startsWith('/_next/')) return NextResponse.next()
+  if (pathname.startsWith('/_next/') || ICONS.has(pathname)) return NextResponse.next()
   // Decided here, before any render: Next only sends a `notFound()` rendered at request time as
   // its bare error shell, and a rendered 404 must not depend on the route cache either.
   const site = await lookUpSite(slug, request.headers.get('x-forwarded-for'))
@@ -92,6 +96,23 @@ async function showcaseResponse(request: NextRequest, slug: string): Promise<Nex
   url.pathname = `/sites/${slug}${pathname === '/' ? '' : pathname}`
   const status = SITE_PAGES.has(pathname) ? undefined : 404
   return respondWithNonce(request, (init) => NextResponse.rewrite(url, { ...init, status }))
+}
+
+/** The Easter egg, `app/(product)/cafe`: a page cannot choose its own status. */
+function teapot(request: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL('/cafe', request.url), { status: 418 })
+}
+
+function rootResponse(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl
+  if (pathname === '/sites' || pathname.startsWith('/sites/')) {
+    return NextResponse.rewrite(new URL('/404', request.url))
+  }
+  if (pathname === '/cafe') return teapot(request)
+  if (isWorkspace(pathname)) {
+    return respondWithNonce(request, (init) => NextResponse.next(init))
+  }
+  return NextResponse.next()
 }
 
 /**
@@ -111,6 +132,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const internalHost =
     host.kind === 'invalid' || (host.kind === 'root' && rootDomain === 'localhost')
   if (internal && internalHost) return NextResponse.next()
+  // Not on the API: a proxy that caches the photos would serve the teapot to everyone.
+  if (!pathname.startsWith('/api/') && isScraper(request.headers.get('user-agent'))) {
+    return teapot(request)
+  }
 
   switch (host.kind) {
     case 'showcase': {
@@ -120,14 +145,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       return response
     }
     case 'root':
-      if (internal) return notFound()
-      if (pathname === '/sites' || pathname.startsWith('/sites/')) {
-        return NextResponse.rewrite(new URL('/404', request.url))
-      }
-      if (isWorkspace(pathname)) {
-        return respondWithNonce(request, (init) => NextResponse.next(init))
-      }
-      return NextResponse.next()
+      return internal ? notFound() : rootResponse(request)
     case 'invalid':
       return isPassThrough(pathname) ? NextResponse.next() : notFound()
   }

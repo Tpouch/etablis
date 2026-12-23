@@ -120,10 +120,12 @@ describe('proxy', () => {
     expect(lookUpSite).not.toHaveBeenCalled()
   })
 
-  it("lets Next's own files through on a showcase host, with the robots header", async () => {
-    const response = await proxy(
-      requestFor('menuiserie-lambert.localhost:3000', '/_next/image?url=%2Fa.webp&w=256&q=75'),
-    )
+  it.each([
+    '/_next/image?url=%2Fa.webp&w=256&q=75',
+    '/icon.svg?icon.0abc.svg',
+    '/apple-icon.png?apple-icon.0abc.png',
+  ])('lets %s through on a showcase host, with the robots header', async (path) => {
+    const response = await proxy(requestFor('menuiserie-lambert.localhost:3000', path))
 
     expect(isRewrite(response)).toBe(false)
     expect(response.headers.get('x-middleware-next')).toBe('1')
@@ -136,6 +138,28 @@ describe('proxy', () => {
 
     expect(getRewrittenUrl(response)).toBe('http://localhost:3000/404')
     expect(response.headers.get('x-robots-tag')).toBeNull()
+  })
+
+  it('answers 418 to who asks the product for coffee', async () => {
+    const response = await proxy(requestFor('localhost:3000', '/cafe'))
+
+    expect(response.status).toBe(418)
+    expect(getRewrittenUrl(response)).toBe('http://localhost:3000/cafe')
+    expect((await proxy(requestFor('menuiserie-lambert.localhost:3000', '/cafe'))).status).toBe(404)
+  })
+
+  it.each([
+    ['localhost:3000', '/'],
+    ['localhost:3000', '/app/connexion'],
+    ['menuiserie-lambert.localhost:3000', '/realisations'],
+  ])('answers 418 to a scraper on %s%s', async (host, path) => {
+    const request = requestFor(host, path)
+    request.headers.set('user-agent', 'Mozilla/5.0 (compatible; GPTBot/1.2)')
+    const response = await proxy(request)
+
+    expect(response.status).toBe(418)
+    expect(getRewrittenUrl(response)).toBe(`http://${host}/cafe`)
+    expect(lookUpSite).not.toHaveBeenCalled()
   })
 
   it('lets the other pages of the root host through', async () => {

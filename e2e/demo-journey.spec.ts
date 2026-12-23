@@ -89,6 +89,7 @@ test('a visitor tries both sides of a demo, then ends it', async ({ page, isMobi
 
   await test.step('end the demo', async () => {
     await page.getByRole('button', { name: 'Terminer la démo' }).click()
+    await page.getByRole('button', { name: 'Tout effacer' }).click()
     await expect(page).toHaveURL('/demo/terminee')
     await expect(page.getByRole('heading', { name: 'Votre démo est terminée.' })).toBeVisible()
     const response = await page.goto(showcaseHome)

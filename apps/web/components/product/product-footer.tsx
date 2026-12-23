@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 import { Logo } from '../ui/logo'
-import { DEVGOBLIN_URL, LICENCE_URL, SOURCE_URL } from './links'
+import { BAIT_PATH, DEVGOBLIN_URL, LICENCE_URL, SOURCE_URL } from './links'
 
 const LINK = 'underline-offset-4 hover:underline'
 
@@ -36,6 +36,10 @@ export function ProductFooter() {
           </a>
         </li>
       </ul>
+      {/* For the robots and the curious: `hidden` keeps it from everyone else, screen readers too. */}
+      <a href={BAIT_PATH} rel="nofollow" hidden>
+        Accès administrateur, ne pas diffuser
+      </a>
     </footer>
   )
 }
