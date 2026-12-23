@@ -12,7 +12,7 @@
     "dev": "pnpm services:up && pnpm -r --parallel dev",
     "services:up": "docker compose --env-file .env -f infra/docker-compose.dev.yml up -d --wait",
     "services:down": "docker compose --env-file .env -f infra/docker-compose.dev.yml down",
-    "lint": "prettier --check . && eslint eslint.config.js vitest.config.ts && pnpm -r --parallel lint",
+    "lint": "prettier --check . && eslint eslint.config.js vitest.config.ts playwright.config.ts e2e && pnpm -r --parallel lint",
     "format": "prettier --write .",
     "typecheck": "tsc && pnpm -r --parallel typecheck",
     "test": "pnpm -r --parallel test",

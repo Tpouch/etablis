@@ -68,7 +68,7 @@ export function staleTestDatabases(names: string[], alive: (pid: number) => bool
   })
 }
 
-async function withAdmin(url: string, run: (admin: Client) => Promise<void>): Promise<void> {
+export async function withAdmin(url: string, run: (admin: Client) => Promise<void>): Promise<void> {
   const admin = new Client({ connectionString: withDatabase(url, 'postgres') })
   await admin.connect()
   try {
