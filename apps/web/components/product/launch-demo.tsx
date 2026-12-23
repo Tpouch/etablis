@@ -14,9 +14,13 @@ import { ApiError, apiGet, apiSend } from '../../lib/api'
 import { Button } from '../ui/button'
 
 const TOO_MANY_STARTS = 'Trop de démos lancées depuis votre connexion. Réessayez dans une heure.'
-const FAILURE = "La démo n'a pas pu démarrer. Vérifiez votre connexion, puis réessayez."
+const OFFLINE = "La démo n'a pas pu démarrer. Vérifiez votre connexion, puis réessayez."
+const FAILURE =
+  "La démo n'a pas pu démarrer : le problème vient de notre côté. Réessayez plus tard."
 
 function messageFor(error: unknown): string {
+  // `fetch` rejects with a TypeError when no answer came back.
+  if (error instanceof TypeError) return OFFLINE
   if (!(error instanceof ApiError)) return FAILURE
   // The rate limiter's own message is in English.
   if (error.status === 429) return TOO_MANY_STARTS
