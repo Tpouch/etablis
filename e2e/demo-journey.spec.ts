@@ -1,30 +1,37 @@
 import { fileURLToPath } from 'node:url'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { ANSWERS, sendQuoteRequest } from './quote'
 import { inboxItems, openInbox, openMenu } from './workspace'
 
 const PHOTO = fileURLToPath(new URL('../apps/api/seed/photos/dressing.jpg', import.meta.url))
 
-test('a visitor tries both sides of a demo, then ends it', async ({ page, isMobile }) => {
-  await test.step('launch the demo from the home page', async () => {
-    await page.goto('/')
-    await page.getByRole('button', { name: 'Lancer la démo' }).first().click()
-    await expect(page.getByText('Votre démo est prête')).toBeVisible()
-    await page.getByRole('link', { name: "Ouvrir l'espace pro" }).click()
+/** Clicks a link and returns the tab it opens. */
+async function openTab(link: Locator): Promise<Page> {
+  const opened = link.page().waitForEvent('popup')
+  await link.click()
+  return opened
+}
+
+test('a visitor tries both sides of a demo, then ends it', async ({ page: home, isMobile }) => {
+  const page = await test.step('launch the demo from the home page', async () => {
+    await home.goto('/')
+    await home.getByRole('button', { name: 'Lancer la démo' }).first().click()
+    await expect(home.getByText('Votre démo est prête')).toBeVisible()
+    const page = await openTab(home.getByRole('link', { name: "Ouvrir l'espace pro" }))
+    // The password is shown once: it must still be there to read.
+    await expect(home.getByText('Mot de passe')).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible()
     await openInbox(page, 7)
+    return page
   })
 
-  // On a phone, the showcase opens in place of the workspace; elsewhere, in a new tab.
   const showcase = await test.step('open the showcase', async () => {
     if (isMobile) {
       await openMenu(page)
-      await page.getByRole('link', { name: 'Voir mon site' }).filter({ visible: true }).click()
-      return page
+      return openTab(page.getByRole('link', { name: 'Voir mon site' }).filter({ visible: true }))
     }
-    const opened = page.waitForEvent('popup')
-    await page.getByRole('link', { name: 'Vitrine Lambert' }).click()
-    return opened
+    return openTab(page.getByRole('link', { name: 'Vitrine Lambert' }))
   })
   await expect(showcase).toHaveURL(/\/\/menuiserie-lambert--[a-z2-7]{6}\.localhost/)
   const showcaseHome = showcase.url()
@@ -39,8 +46,8 @@ test('a visitor tries both sides of a demo, then ends it', async ({ page, isMobi
   })
 
   await test.step('triage the request in the workspace', async () => {
-    await showcase.getByRole('link', { name: "Ouvrir l'espace pro" }).click()
-    await expect(showcase.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible()
+    const workspace = await openTab(showcase.getByRole('link', { name: "Ouvrir l'espace pro" }))
+    await expect(workspace.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible()
     await openInbox(page, 8)
     const newest = inboxItems(page).filter({ visible: true }).first()
     await expect(newest).toContainText(ANSWERS.name)

@@ -13,6 +13,7 @@ import quoteScreen from '../../components/product/screens/demande-de-devis.webp'
 import dashboardScreen from '../../components/product/screens/tableau-de-bord.webp'
 import mobileScreen from '../../components/product/screens/vitrine-lambert-mobile.webp'
 import { Button } from '../../components/ui/button'
+import { NewTabLink } from '../../components/ui/new-tab-link'
 import { showcaseUrl } from '../../lib/showcase-url'
 
 const STAGES = [
@@ -216,7 +217,7 @@ export default async function HomePage() {
                       {trade}, {place}
                     </p>
                   </div>
-                  <a
+                  <NewTabLink
                     href={url}
                     className="flex min-h-11 w-fit items-center gap-2 text-label-m text-brand underline-offset-4 hover:underline lg:min-h-0"
                   >
@@ -225,7 +226,7 @@ export default async function HomePage() {
                       {new URL(url).host}
                     </span>
                     <ArrowUpRight size={18} strokeWidth={1.8} aria-hidden="true" />
-                  </a>
+                  </NewTabLink>
                 </div>
               </li>
             )

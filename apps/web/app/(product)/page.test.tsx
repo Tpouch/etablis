@@ -18,7 +18,7 @@ describe('product home page', () => {
   it('links to the two example sites and launches a demo', async () => {
     const { container } = render(await HomePage())
 
-    const examples = screen.getAllByRole('link', { name: /Voir un site exemple/ })
+    const examples = screen.getAllByRole('link', { name: /Voir un site exemple.*nouvel onglet/ })
     expect(examples.map((link) => link.getAttribute('href'))).toEqual([
       'https://menuiserie-lambert.etabli.devgoblin.fr',
       'https://morel-paysage.etabli.devgoblin.fr',

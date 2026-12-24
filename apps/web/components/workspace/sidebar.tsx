@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { WorkspaceOrganization, WorkspaceUser } from '../../lib/session'
 import { showcaseUrl } from '../../lib/showcase-url'
 import { Logo } from '../ui/logo'
+import { NewTabLink } from '../ui/new-tab-link'
 import { initials } from './initials'
 import { OrgSwitcher } from './org-switcher'
 import { SidebarNav } from './sidebar-nav'
@@ -30,13 +31,13 @@ export function Sidebar({ user, active, organizations, unreadCount }: Readonly<S
       <OrgSwitcher active={active} organizations={organizations} />
       <SidebarNav unreadCount={unreadCount} isDemo={isDemo(active)} />
       <div className="mt-auto flex flex-col gap-1">
-        <a
+        <NewTabLink
           href={showcaseUrl(active.slug)}
           className="flex h-11 items-center gap-3 px-3 text-label-m text-text-secondary transition-colors hover:text-text"
         >
           <Globe size={20} strokeWidth={1.8} aria-hidden="true" />
           Voir mon site
-        </a>
+        </NewTabLink>
         {!isDemo(active) && <SignOutButton />}
         <div className="flex items-center gap-3 p-3">
           <span

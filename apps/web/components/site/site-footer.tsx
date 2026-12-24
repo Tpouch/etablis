@@ -3,6 +3,8 @@ import { ArrowUpRight, type LucideIcon, Mail, MapPin, Phone } from 'lucide-react
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { NewTabLink } from '../ui/new-tab-link'
+
 const PAGES = [
   { href: '/services', label: 'Services' },
   { href: '/realisations', label: 'Réalisations' },
@@ -97,10 +99,10 @@ export function SiteFooter({ site, productHref }: Readonly<SiteFooterProps>) {
         <p className="text-text-inverse-muted">
           © {new Date().getFullYear()} {organization.name}, entreprise fictive
         </p>
-        <a href={productHref} className={`inline-flex items-center gap-1.5 ${LINK}`}>
+        <NewTabLink href={productHref} className={`inline-flex items-center gap-1.5 ${LINK}`}>
           Site propulsé par Établi
           <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
-        </a>
+        </NewTabLink>
       </div>
     </footer>
   )

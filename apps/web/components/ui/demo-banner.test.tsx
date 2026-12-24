@@ -16,7 +16,7 @@ describe('DemoBanner', () => {
   it('links to the product when given its address', async () => {
     const { container } = render(<DemoBanner productHref="https://etabli.devgoblin.fr" />)
 
-    const link = screen.getByRole('link', { name: /Établi$/ })
+    const link = screen.getByRole('link', { name: /Établi, nouvel onglet$/ })
     expect(link.getAttribute('href')).toBe('https://etabli.devgoblin.fr')
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     expect((await axe(container)).violations).toEqual([])

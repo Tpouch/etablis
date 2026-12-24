@@ -42,9 +42,9 @@ describe('QuoteConfirmationPage', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Demande envoyée.')
     expect(screen.getByText('DEV-2026-0142')).toBeTruthy()
-    expect(screen.getByRole('link', { name: "Ouvrir l'espace pro" }).getAttribute('href')).toBe(
-      'http://localhost:3013/app',
-    )
+    expect(
+      screen.getByRole('link', { name: "Ouvrir l'espace pro, nouvel onglet" }).getAttribute('href'),
+    ).toBe('http://localhost:3013/app')
     expect((await axe(container)).violations).toEqual([])
   })
 

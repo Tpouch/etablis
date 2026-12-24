@@ -68,6 +68,7 @@ describe('Sidebar', () => {
       'https://menuiserie-lambert.etabli.devgoblin.fr',
     ])
     expect(screen.getByRole('link', { name: 'Demandes, 2 non lues' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Voir mon site, nouvel onglet' })).toBeTruthy()
     expect((await axe(container)).violations).toEqual([])
   })
 
@@ -163,6 +164,7 @@ describe('AppBar', () => {
 
     expect(screen.getByRole('button', { name: /Morel Paysage/ })).toBeTruthy()
     expect(links()).toEqual(['/app/demandes', 'https://menuiserie-lambert.etabli.devgoblin.fr'])
+    expect(screen.getByRole('link', { name: 'Voir mon site, nouvel onglet' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeTruthy()
     expect((await axe(container)).violations).toEqual([])
   })

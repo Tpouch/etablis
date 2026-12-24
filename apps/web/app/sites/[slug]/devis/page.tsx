@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 
 import { QuoteForm } from '../../../../components/quote-form/quote-form'
 import { Button } from '../../../../components/ui/button'
+import { NewTabLink } from '../../../../components/ui/new-tab-link'
 import { publicOrigin } from '../../../../lib/public-origin'
 import { getSite } from '../../../../lib/site'
 
@@ -19,7 +20,7 @@ function TemplateNotice() {
         démo.
       </p>
       <Button asChild variant="brand" icon={ArrowUpRight} className="w-fit">
-        <a href={`${publicOrigin()}/demo`}>Lancer ma démo</a>
+        <NewTabLink href={`${publicOrigin()}/demo`}>Lancer ma démo</NewTabLink>
       </Button>
     </div>
   )

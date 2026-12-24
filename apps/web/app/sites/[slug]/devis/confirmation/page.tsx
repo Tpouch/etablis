@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
 import { Button } from '../../../../../components/ui/button'
+import { NewTabLink } from '../../../../../components/ui/new-tab-link'
 import { publicOrigin } from '../../../../../lib/public-origin'
 import { getSite } from '../../../../../lib/site'
 
@@ -105,7 +106,7 @@ export default async function QuoteConfirmationPage({
             icon={ArrowUpRight}
             className="w-full focus-visible:outline-text-inverse lg:w-fit"
           >
-            <a href={`${publicOrigin()}/app`}>Ouvrir l'espace pro</a>
+            <NewTabLink href={`${publicOrigin()}/app`}>Ouvrir l'espace pro</NewTabLink>
           </Button>
         </section>
       </div>

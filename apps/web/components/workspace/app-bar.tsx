@@ -2,6 +2,7 @@ import { Globe, Search } from 'lucide-react'
 import Link from 'next/link'
 
 import { showcaseUrl } from '../../lib/showcase-url'
+import { NewTabLink } from '../ui/new-tab-link'
 import { initials } from './initials'
 import { MenuButton } from './menu-button'
 import { DEMO_MAILBOX, INBOX_PATH } from './nav'
@@ -37,10 +38,10 @@ export function AppBar({
       >
         <OrgOptions organizations={organizations} activeId={active.id} />
         <div className="border-t border-border-subtle">
-          <a href={showcaseUrl(active.slug)} className={MENU_LINK}>
+          <NewTabLink href={showcaseUrl(active.slug)} className={MENU_LINK}>
             <Globe size={20} strokeWidth={1.8} aria-hidden="true" />
             Voir mon site
-          </a>
+          </NewTabLink>
           {isDemo(active) ? (
             <Link href={DEMO_MAILBOX.href} className={MENU_LINK}>
               <MailboxIcon size={20} strokeWidth={1.8} aria-hidden="true" />
