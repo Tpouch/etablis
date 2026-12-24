@@ -14,6 +14,6 @@ permissions:
 jobs:
   release:
     uses: ./.github/workflows/release.yml
-    # with:
-    #   initial-version: 1.0.0   # used when the repo has no tag yet
-    #   tag-prefix: v
+    with:
+      # Only used while the repo has no tag: the first release(major) makes v1.0.0.
+      initial-version: 0.1.0
