@@ -2,9 +2,15 @@ import type { CSSProperties } from 'react'
 
 type HeroNameStyle = CSSProperties & { '--chars': number }
 
+/** On arrival, the name comes up from behind the photo's edge. */
+const RISE = 'transition-[translate] duration-700 ease-out starting:translate-y-[110%]'
+
 export type HeroNameProps = {
   text: string
-  /** Hides the name from assistive technology, when the page's h1 already gives it. */
+  /**
+   * Hides the name from assistive technology, when the page's h1 already gives it, and keeps it
+   * still: it is then a preview, not an arrival on the site.
+   */
   decorative?: boolean
 }
 
@@ -29,7 +35,7 @@ export function HeroName({ text, decorative = false }: Readonly<HeroNameProps>) 
       <p
         aria-hidden={decorative ? true : undefined}
         style={style}
-        className="relative translate-y-[0.16em] px-[0.04em] font-display leading-none font-extrabold tracking-[-0.055em] whitespace-nowrap text-text-inverse [font-size:min(18.75rem,calc(100cqi/(var(--chars)*0.56)))] before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-[2em] before:bg-linear-to-b before:from-transparent before:via-inverse/55 before:to-inverse/70"
+        className={`${decorative ? '' : RISE} relative translate-y-[0.16em] px-[0.04em] font-display leading-none font-extrabold tracking-[-0.055em] whitespace-nowrap text-text-inverse [font-size:min(18.75rem,calc(100cqi/(var(--chars)*0.56)))] before:absolute before:inset-x-0 before:bottom-0 before:-z-10 before:h-[2em] before:bg-linear-to-b before:from-transparent before:via-inverse/55 before:to-inverse/70`}
       >
         {text}
       </p>
