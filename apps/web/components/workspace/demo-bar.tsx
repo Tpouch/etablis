@@ -63,11 +63,17 @@ export function DemoBar() {
       // Restored by the Back button, as it was left: only the API must learn of the return.
       if (event.persisted) refresh()
     }
+    function show() {
+      // Another tab of the demo may have just closed, which told the API that the visitor left.
+      if (document.visibilityState === 'visible') refresh()
+    }
     refresh()
     window.addEventListener('pageshow', comeBack)
+    document.addEventListener('visibilitychange', show)
     return () => {
       stale = true
       window.removeEventListener('pageshow', comeBack)
+      document.removeEventListener('visibilitychange', show)
     }
   }, [pathname])
 
