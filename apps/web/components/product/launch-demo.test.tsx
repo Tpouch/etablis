@@ -77,9 +77,9 @@ describe('LaunchDemo', () => {
     expect(document.activeElement).toBe(panel)
     expect(panel.textContent).toContain(CREATED.credentials.email)
     expect(panel.textContent).toContain(CREATED.credentials.password)
-    expect(screen.getByRole('link', { name: "Ouvrir l'espace pro" }).getAttribute('href')).toBe(
-      '/app',
-    )
+    expect(
+      screen.getByRole('link', { name: "Ouvrir l'espace pro, nouvel onglet" }).getAttribute('href'),
+    ).toBe('/app')
     expect(screen.queryByRole('button')).toBeNull()
     expect(create).toHaveBeenCalledTimes(1)
     expect((await axe(container)).violations).toEqual([])
@@ -89,7 +89,7 @@ describe('LaunchDemo', () => {
     render(<LaunchDemo />)
     await userEvent.click(launchButton())
     // A `next/link` prevents the default action, and stays in the document of the product page.
-    const link = await screen.findByRole('link', { name: "Ouvrir l'espace pro" })
+    const link = await screen.findByRole('link', { name: "Ouvrir l'espace pro, nouvel onglet" })
 
     expect(fireEvent.click(link)).toBe(true)
   })
@@ -170,9 +170,9 @@ describe('LaunchDemo', () => {
       const panel = await screen.findByRole('region', { name: 'Une démo est déjà en cours' })
       expect(document.activeElement).toBe(panel)
       expect(panel.textContent).toContain('efface la démo en cours')
-      expect(screen.getByRole('link', { name: 'Reprendre ma démo' }).getAttribute('href')).toBe(
-        '/app',
-      )
+      expect(
+        screen.getByRole('link', { name: 'Reprendre ma démo, nouvel onglet' }).getAttribute('href'),
+      ).toBe('/app')
       expect(create).not.toHaveBeenCalled()
       expect((await axe(container)).violations).toEqual([])
     })

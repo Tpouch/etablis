@@ -30,9 +30,9 @@ describe('SitePage', () => {
 
     expect(workspaceGet).toHaveBeenCalledWith('/api/app/site', expect.anything())
     expect(screen.getByDisplayValue('Menuiserie Lambert')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Voir le site' }).getAttribute('href')).toContain(
-      'menuiserie-lambert.',
-    )
+    expect(
+      screen.getByRole('link', { name: 'Voir le site, nouvel onglet' }).getAttribute('href'),
+    ).toContain('menuiserie-lambert.')
     expect((await axe(container)).violations).toEqual([])
   })
 

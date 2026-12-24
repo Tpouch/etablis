@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { ApiError, apiGet, apiSend } from '../../lib/api'
 import { formatTimeLeft } from '../../lib/format-date'
 import { openPage } from '../../lib/open-page'
+import { NewTabLink } from '../ui/new-tab-link'
 import { DEMO_MAILBOX } from './nav'
 
 const ENDED_PATH = '/demo/terminee'
@@ -62,11 +63,17 @@ export function DemoBar() {
       // Restored by the Back button, as it was left: only the API must learn of the return.
       if (event.persisted) refresh()
     }
+    function show() {
+      // Another tab of the demo may have just closed, which told the API that the visitor left.
+      if (document.visibilityState === 'visible') refresh()
+    }
     refresh()
     window.addEventListener('pageshow', comeBack)
+    document.addEventListener('visibilitychange', show)
     return () => {
       stale = true
       window.removeEventListener('pageshow', comeBack)
+      document.removeEventListener('visibilitychange', show)
     }
   }, [pathname])
 
@@ -125,11 +132,10 @@ export function DemoBar() {
         {/* On a narrow screen, the menu of the active business holds these links. In a new tab,
             the workspace stays open: closing it would start the countdown to the deletion. */}
         {session?.organizations.map(({ id, shortName, showcaseUrl }) => (
-          <a key={id} href={showcaseUrl} target="_blank" rel="noreferrer" className={LINK}>
+          <NewTabLink key={id} href={showcaseUrl} className={LINK}>
             Vitrine {shortName}
-            <span className="sr-only">, nouvel onglet</span>
             <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
-          </a>
+          </NewTabLink>
         ))}
         <Link href={DEMO_MAILBOX.href} className={LINK}>
           <Mail size={16} strokeWidth={1.8} aria-hidden="true" />

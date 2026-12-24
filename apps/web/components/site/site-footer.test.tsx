@@ -34,7 +34,9 @@ describe('SiteFooter', () => {
     renderFooter()
 
     expect(
-      screen.getByRole('link', { name: 'Site propulsé par Établi' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Site propulsé par Établi, nouvel onglet' })
+        .getAttribute('href'),
     ).toBe('https://etabli.devgoblin.fr')
   })
 })
