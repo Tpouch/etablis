@@ -57,6 +57,9 @@
   /* No shadows on public pages. The workspace keeps one, for floating menus (Figma Shadow/Float). */
   --shadow-*: initial;
   --shadow-float: 0 12px 32px -8px rgb(22 24 26 / 0.14);
+
+  /* The one curve for motion: a quick start, then a long settle. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /*
