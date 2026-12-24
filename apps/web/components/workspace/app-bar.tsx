@@ -33,7 +33,7 @@ export function AppBar({
         label={`Menu ${initials(active.name)}, ${active.name}`}
         trigger={initials(active.name)}
         buttonClassName="flex size-11 items-center justify-center bg-brand text-label-s text-on-brand"
-        panelClassName="top-full right-0 mt-1 w-72"
+        panelClassName="top-full right-0 mt-1 w-72 origin-top-right"
       >
         <OrgOptions organizations={organizations} activeId={active.id} />
         <div className="border-t border-border-subtle">
