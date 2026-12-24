@@ -162,7 +162,7 @@ export function DemoBar() {
         <fieldset
           disabled={ending}
           aria-labelledby={questionId}
-          className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 pb-2"
+          className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 pb-2 transition-[opacity,translate] duration-200 ease-out starting:-translate-y-1 starting:opacity-0"
         >
           <p id={questionId} className="text-body-s">
             {`Terminer la démo${NBSP}? Vos deux sites et tout ce que vous y avez fait seront effacés.`}
