@@ -130,6 +130,12 @@ Every pull request runs these checks:
 Only add dependencies under permissive licences (MIT, Apache-2.0, BSD, ISC). The approved exceptions
 are in [ADR 0003](docs/adr/0003-approved-licence-exceptions.md).
 
+### Releases
+
+The title of a pull request merged into `main` decides the release: `release(patch): ...`,
+`release(minor): ...` or `release(major): ...` tags the next version and publishes its notes. With
+any other title, nothing is released. A title changed after the merge has no effect.
+
 ## Deployment
 
 Each merge to `main` publishes the `web` and `api` images on GHCR once the checks pass. The
