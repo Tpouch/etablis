@@ -11,6 +11,10 @@ import { getSite } from '../../../../../lib/site'
 
 export const metadata: Metadata = { title: 'Demande envoyée' }
 
+/** What follows the check mark, one after the other, by the delay given with it. */
+const FOLLOW =
+  'transition-[opacity,translate] duration-300 ease-out motion-safe:starting:translate-y-2 motion-safe:starting:opacity-0'
+
 function isReference(value: string | string[] | undefined): value is string {
   if (typeof value !== 'string') return false
   try {
@@ -57,18 +61,26 @@ export default async function QuoteConfirmationPage({
     <div className="px-4 pt-10 pb-16 lg:pt-24 lg:pb-32">
       <div className="mx-auto flex max-w-180 flex-col items-center gap-6 border border-border-subtle bg-elevated p-6 lg:gap-8 lg:p-14">
         <span className="flex size-22 items-center justify-center text-brand">
-          <Check size={40} strokeWidth={1.8} aria-hidden="true" />
+          {/* Drawn from left to right, as a hand would. */}
+          <Check
+            size={40}
+            strokeWidth={1.8}
+            aria-hidden="true"
+            className="transition-[clip-path] duration-400 ease-out [clip-path:inset(0)] motion-safe:starting:[clip-path:inset(0_100%_0_0)]"
+          />
         </span>
-        <div className="flex flex-col gap-3 text-center">
+        <div className={`flex flex-col gap-3 text-center delay-200 ${FOLLOW}`}>
           <h1 className="text-display-l">Demande envoyée.</h1>
           <p className="text-body-m text-text-secondary lg:text-body-l">
             Merci. {name} a bien reçu votre projet et vous répond sous 48{NBSP}h ouvrées.
           </p>
         </div>
-        <p className="flex items-center gap-2 bg-sunken px-4 py-2 text-label-s text-text-secondary">
+        <p
+          className={`flex items-center gap-2 bg-sunken px-4 py-2 text-label-s text-text-secondary delay-260 ${FOLLOW}`}
+        >
           Référence <span className="font-mono font-normal text-text">{ref}</span>
         </p>
-        <ol className="w-full bg-surface px-5">
+        <ol className={`w-full bg-surface px-5 delay-320 ${FOLLOW}`}>
           {nextSteps.map(({ icon: Icon, title, body }) => (
             <li
               key={title}

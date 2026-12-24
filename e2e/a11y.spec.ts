@@ -8,6 +8,10 @@ import { inboxItems, openInbox, startDemo } from './workspace'
 async function expectAccessible(page: Page, name: string): Promise<void> {
   // After a navigation in the app, Next adds the title a moment after the page.
   await expect(page).toHaveTitle(/./)
+  // A text still fading in has less contrast than the page will have.
+  await page.evaluate(
+    'Promise.all(document.getAnimations().map(({ finished }) => finished)).then(() => undefined)',
+  )
   await page.evaluate(axe.source)
   const { violations } = await page.evaluate<AxeResults>('axe.run()')
   const blocking = violations
