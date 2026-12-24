@@ -9,6 +9,7 @@ export type MenuButtonProps = {
   /** What the button shows. */
   trigger: ReactNode
   buttonClassName: string
+  /** Its place, and the `origin-*` on the button's side, from which it unfolds. */
   panelClassName: string
   children: ReactNode
 }
@@ -75,7 +76,7 @@ export function MenuButton({
       <div
         id={panelId}
         hidden={!open}
-        className={`absolute z-20 border border-border-subtle bg-elevated shadow-float ${panelClassName}`}
+        className={`absolute z-20 border border-border-subtle bg-elevated shadow-float transition-[opacity,scale] duration-150 ease-out starting:scale-[0.97] starting:opacity-0 ${panelClassName}`}
       >
         {children}
       </div>

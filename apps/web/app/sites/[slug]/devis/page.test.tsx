@@ -46,9 +46,9 @@ describe('QuotePage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Ce site est un modèle de démonstration',
     )
-    expect(screen.getByRole('link', { name: 'Lancer ma démo' }).getAttribute('href')).toBe(
-      'http://localhost:3013/demo',
-    )
+    expect(
+      screen.getByRole('link', { name: 'Lancer ma démo, nouvel onglet' }).getAttribute('href'),
+    ).toBe('http://localhost:3013/demo')
     expect(document.querySelector('form')).toBeNull()
   })
 

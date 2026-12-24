@@ -117,7 +117,7 @@ export function SiteHeader({ name, logoUrl }: Readonly<SiteHeaderProps>) {
         id="menu-vitrine"
         aria-label="Pages du site"
         hidden={!open}
-        className="px-2 pt-4 pb-6 lg:hidden"
+        className="px-2 pt-4 pb-6 transition-[opacity,translate] duration-200 ease-out lg:hidden starting:-translate-y-1 starting:opacity-0"
       >
         <ul className="border-b border-border-subtle">
           {links.map(({ href, label, active }) => (

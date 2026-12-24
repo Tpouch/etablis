@@ -16,8 +16,12 @@ export type ButtonProps = ComponentProps<'button'> & {
   icon?: LucideIcon
 }
 
+// The colours fade as they did; only the press has a time and a curve of its own.
+const TRANSITION =
+  '[transition:color_150ms,background-color_150ms,border-color_150ms,scale_160ms_var(--ease-out)]'
+
 const BASE =
-  'inline-flex shrink-0 items-center gap-3 whitespace-nowrap transition-colors duration-150 ' +
+  `inline-flex shrink-0 items-center gap-3 whitespace-nowrap active:scale-[0.97] ${TRANSITION} ` +
   'disabled:pointer-events-none disabled:opacity-50'
 
 const VARIANTS: Record<ButtonVariant, string> = {

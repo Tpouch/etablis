@@ -66,6 +66,7 @@ test('a template site explains why it takes no request', async ({ page, showcase
     page.getByRole('heading', { name: 'Ce site est un modèle de démonstration' }),
   ).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(0)
+  const opened = page.waitForEvent('popup')
   await page.getByRole('link', { name: 'Lancer ma démo' }).click()
-  await expect(page).toHaveURL('/demo')
+  await expect(await opened).toHaveURL('/demo')
 })

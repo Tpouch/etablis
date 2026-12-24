@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useId, useState } from 'react'
 
 import { ApiError, apiGet, apiSend } from '../../lib/api'
 import { Button } from '../ui/button'
+import { NewTabLink } from '../ui/new-tab-link'
 
 const TOO_MANY_STARTS = 'Trop de démos lancées depuis votre connexion. Réessayez dans une heure.'
 const OFFLINE = "La démo n'a pas pu démarrer. Vérifiez votre connexion, puis réessayez."
@@ -69,8 +70,8 @@ type State =
  * Starts the visitor's own demo instance, signed in by the API, then shows its credentials and
  * the way into its workspace. A demo already running is only replaced when the visitor asks to.
  *
- * Plain links to the workspace, not `next/link`: a CSP belongs to the document it came with, so
- * only a full page load swaps the policy of this page for the stricter one of the workspace.
+ * The workspace opens in a new tab: the credentials, shown only once, stay on this page. It also
+ * needs a full page load, not `next/link`, for the stricter CSP of the workspace to apply.
  */
 export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
   const [state, setState] = useState<State>({ step: 'idle' })
@@ -115,7 +116,7 @@ export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
           démo.
         </p>
         <Button asChild icon={ArrowUpRight}>
-          <a href={redirectTo}>Ouvrir l'espace pro</a>
+          <NewTabLink href={redirectTo}>Ouvrir l'espace pro</NewTabLink>
         </Button>
       </Panel>
     )
@@ -125,8 +126,7 @@ export function LaunchDemo({ className }: Readonly<{ className?: string }>) {
     return (
       <Panel title="Une démo est déjà en cours" className={className}>
         <Button asChild icon={ArrowUpRight}>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- see above */}
-          <a href="/app">Reprendre ma démo</a>
+          <NewTabLink href="/app">Reprendre ma démo</NewTabLink>
         </Button>
         <Button variant="secondary" onClick={() => void launch(true)}>
           Repartir de zéro
@@ -169,7 +169,7 @@ function Panel({
       ref={focusOnMount}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className={`flex w-full flex-col gap-4 border border-border-strong bg-elevated p-5 text-left lg:min-w-90 ${className ?? ''}`}
+      className={`flex w-full origin-top flex-col gap-4 border border-border-strong bg-elevated p-5 text-left transition-[opacity,scale] duration-200 ease-out lg:min-w-90 starting:scale-[0.97] starting:opacity-0 ${className ?? ''}`}
     >
       <p id={titleId} className="text-heading-s">
         {title}

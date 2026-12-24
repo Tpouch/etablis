@@ -103,6 +103,20 @@ describe('DemoBar', () => {
     await sessionReads(3)
   })
 
+  it('tells the API that the visitor is still there when they come back to the tab', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    render(<DemoBar />)
+    await sessionReads(1)
+
+    visibility.mockReturnValue('hidden')
+    fireEvent(document, new Event('visibilitychange'))
+    visibility.mockReturnValue('visible')
+    fireEvent(document, new Event('visibilitychange'))
+
+    await sessionReads(2)
+    visibility.mockRestore()
+  })
+
   it('tells the API when the page closes', async () => {
     const { unmount } = render(<DemoBar />)
     await sessionReads(1)

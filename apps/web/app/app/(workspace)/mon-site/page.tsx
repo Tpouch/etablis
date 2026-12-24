@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 
 import { Button } from '../../../../components/ui/button'
+import { NewTabLink } from '../../../../components/ui/new-tab-link'
 import { LogoField } from '../../../../components/workspace/logo-field'
 import { PageHeader } from '../../../../components/workspace/page-header'
 import { SiteEditor } from '../../../../components/workspace/site-editor'
@@ -34,7 +35,7 @@ export default async function SitePage() {
         lead="Ce que vos clients voient sur votre site vitrine."
         actions={
           <Button asChild variant="secondary" icon={ArrowUpRight} className="w-fit">
-            <a href={showcaseUrl(active.slug)}>Voir le site</a>
+            <NewTabLink href={showcaseUrl(active.slug)}>Voir le site</NewTabLink>
           </Button>
         }
       />

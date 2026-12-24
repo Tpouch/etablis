@@ -50,7 +50,7 @@ export function OrgSwitcher({ active, organizations }: Readonly<OrgSwitcherProps
         </>
       }
       buttonClassName={`${cardClass} transition-colors hover:border-border-strong`}
-      panelClassName="inset-x-0 top-full mt-1"
+      panelClassName="inset-x-0 top-full mt-1 origin-top"
     >
       <OrgOptions organizations={organizations} activeId={active.id} />
     </MenuButton>
