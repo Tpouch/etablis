@@ -169,7 +169,7 @@ function Panel({
       ref={focusOnMount}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className={`flex w-full flex-col gap-4 border border-border-strong bg-elevated p-5 text-left lg:min-w-90 ${className ?? ''}`}
+      className={`flex w-full origin-top flex-col gap-4 border border-border-strong bg-elevated p-5 text-left transition-[opacity,scale] duration-200 ease-out lg:min-w-90 starting:scale-[0.97] starting:opacity-0 ${className ?? ''}`}
     >
       <p id={titleId} className="text-heading-s">
         {title}
